@@ -20,3 +20,13 @@ The historical candles come from [Binance public data](https://github.com/binanc
 - Run `python devnet/probe.py` for a read-only Solana and MagicBlock connectivity check.
 
 The devnet gate remains open. A creator must disconnect, two different wallets must challenge the same stored strategy on separate days, and both outcomes must replay exactly. There is no deployed AGON program, mint, VRF draw or on-chain scheduler yet.
+
+## Play against a friend’s rules
+
+Select **Challenge**, copy the short code and send it to a friend who has the same build. The friend can paste the code in **Challenge → Load rival**. Echo will play the creator’s saved rule order. Changing a rule produces a new code. The original code still works when the creator closes the browser.
+
+Codes are public, copyable practice configurations. They do not authenticate the creator, prevent replay or send results back to the creator. Run `python tests/challenge.py` to check reuse in fresh browser sessions.
+
+## Devnet checks
+
+`python devnet/check_feed.py` reads two SOL/USD samples on each of the EU and Asia MagicBlock devnet endpoints. It checks owner, account identity, layout, quote validity, advancing timestamps and a five-second local age bound. This diagnostic needs an accurate local clock. The five-second limit is a test setting, not a settlement policy. It never signs or sends transactions. See [MagicBlock's oracle guide](https://docs.magicblock.gg/pages/tools/oracle/introduction).

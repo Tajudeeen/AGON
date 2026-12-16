@@ -9,7 +9,7 @@ Start with two people in a crypto trading community who disagree about what to d
 Open directly on a duel. A violet wolf faces a citrus-coloured rival across a split arena. Each side shows an ordered rule set. The player edits their side and starts a match without a wallet. A race chart and decision log replace the portraits during play. The final screen explains the difference in basis points.
 
 ### What the prototype proves
-The browser build replays historical spot prices with simulated balances. It can save a local strategy and compare different rules on the same tape. Historical rematches are practice only. A shared offline file does not establish global discovery, ownership or autonomous on-chain execution.
+The browser build replays historical spot prices with simulated balances. It can share a versioned practice code, save a local strategy and compare different rules on the same tape. Historical rematches are practice only. A shared offline file does not establish global discovery, ownership or autonomous on-chain execution.
 
 ### What stays out
 No real deposits, prizes, tokenized stocks, yield, marketplace, custom code, discretionary intervention or paid ranking. Do not promise investment performance. The eventual collectible represents the game strategy and its provenance. It confers no rights to the underlying market assets.
