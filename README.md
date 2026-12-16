@@ -29,7 +29,15 @@ The devnet gate remains open. A creator must disconnect, two different wallets m
 
 Select **Challenge**, copy the short code and send it to a friend who has the same build. The friend can paste the code in **Challenge → Load rival**. Echo will play the creator’s saved rule order. Changing a rule produces a new code. The original code still works when the creator closes the browser.
 
-Codes are public, copyable practice configurations. They do not authenticate the creator, prevent replay or send results back to the creator. Run `python tests/challenge.py` to check reuse in fresh browser sessions.
+Strategy codes are public, copyable practice configurations. They do not authenticate the creator or send results automatically. Run `python tests/challenge.py` to check reuse in fresh browser sessions.
+
+### Send back a duel
+
+After the round, choose **Share replay → Copy**. Past rounds are available in **Match log → Replay**. Send the R1 code to the creator, who can paste it into **Challenge → Inspect replay** on another device. Tap a checkpoint to compare both returns and the rule that fired. **Face the challenger** puts their strategy opposite your current rules on the same historical window.
+
+The code stores two rule orders, the window index and a checksum over the inputs and both score paths. The receiving browser reruns the practice engine. A mismatch stops the import. This catches copying errors and incompatible data. Anyone can generate a valid code, so imported replays never enter the local match record. This is a historical practice replay, separate from Solana settlement.
+
+Run `python tests/return_replay.py` to test a draw, a decisive result, an altered code, all six checkpoints and a same-window rematch in fresh browser sessions.
 
 ## Devnet checks
 
