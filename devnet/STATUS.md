@@ -6,7 +6,7 @@
 
 The first attempt missed checkpoint 2. A shorter connection timeout and retry failed at checkpoint 4. A parallel connection experiment failed during initial sampling. All three attempts were discarded without substituting historical prices. The recorder now warms one persistent connection and uses read-only slot requests between checkpoints. Separate, successful captures are preserved in evidence. Capture files include public keys and signatures only.
 
-The Solana devnet RPC requestAirdrop method returned HTTP 410 and no funded deployer was available. No program upload or mainnet transaction was attempted. The next test requires a program and a funded devnet fee payer. The public website faucet excludes automated requests.
+The Solana devnet RPC requestAirdrop method returned HTTP 410 and no funded deployer was available. No program upload or mainnet transaction was attempted. The compiled program now runs locally in LiteSVM. Public testing still requires a funded devnet fee payer and MagicBlock delegation. The public website faucet excludes automated requests.
 
 ## Outstanding proof
 

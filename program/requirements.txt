@@ -1,0 +1,3 @@
+ziglang==0.13.0
+solders==0.29.0
+pyelftools==0.33

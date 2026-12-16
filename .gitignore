@@ -12,3 +12,6 @@ research/score??
 research/rules.txt
 research/audit
 research/daily*.csv
+program/*.o
+program/*.so
+program/keys.h

@@ -41,7 +41,7 @@ async function read() {
   const now = Math.floor(Date.now() / 1000);
   if (r.value.length !== 5) throw Error("missing feeds");
   const quotes = r.value.map((v, i) => decode(v, i, now));
-  return { slot: r.context.slot, now, quotes };
+  return { slot: r.context.slot, now, quotes, accounts: r.value.map(v => ({ owner:v.owner, data:v.data, executable:v.executable })) };
 }
 module.exports = { read, decode, ids, addresses };
 if (require.main === module) read().then(console.log);

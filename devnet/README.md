@@ -22,3 +22,5 @@ The scorer marks balances in billionths of a simulated unit. Holdings round down
 The signed messages cover the rules, not the sampled quotes. The recorder is trusted for price provenance, timing and selection. The digest covers compact JSON in captured property order and detects changes only against a separately retained digest. A fresh digest does not authenticate a replacement price stream. The local Solana VM exercises the Ed25519 precompile and duplicate transaction protection only. Replay protection at the match level, randomness, scheduled on-chain execution and final settlement require the future AGON program.
 
 Never deposit funds. No keys are saved or required. No transactions are sent to a public chain.
+
+The separate compiled SBF experiment is documented in [program](../program/README.md). New captures retain account bytes alongside normalized quotes. Set AGON_REGION=as to use Asia instead of EU. The original signed replay verifier checks normalized quotes. The local program independently checks the captured account bytes.

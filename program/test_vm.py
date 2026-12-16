@@ -1,0 +1,173 @@
+"""Run actual Solana transactions against the compiled AGON program in LiteSVM."""
+import json, struct, subprocess
+from pathlib import Path
+from solders.litesvm import LiteSVM
+from solders.pubkey import Pubkey
+from solders.keypair import Keypair
+from solders.account import Account
+from solders.instruction import AccountMeta, Instruction
+from solders.transaction import Transaction
+from solders.transaction_metadata import FailedTransactionMetadata
+from solders.system_program import create_account, CreateAccountParams
+
+vm = LiteSVM()
+pid = Pubkey.new_unique()
+vm.add_program_from_file(pid, 'agon.so')
+payer = Keypair()
+vm.airdrop(payer.pubkey(), 1_000_000_000)
+feeds = list(map(Pubkey.from_string,json.loads(Path('feeds.json').read_text())))
+oracle = Pubkey.from_string('PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd')
+clock = Pubkey.from_string('SysvarC1ock11111111111111111111111111111111')
+costs = []
+
+def send(ix, signers=(), error=None):
+    vm.expire_blockhash()
+    tx = Transaction.new_signed_with_payer(ix, payer.pubkey(), [payer,*signers],vm.latest_blockhash())
+    result=vm.send_transaction(tx)
+    if error is not None:
+        assert isinstance(result,FailedTransactionMetadata) and f'custom program error: 0x{error:x}' in str(result),result
+    else:
+        assert not isinstance(result,FailedTransactionMetadata),result
+        costs.append(result.compute_units_consumed())
+
+def create(k,size):
+    return create_account(CreateAccountParams(from_pubkey=payer.pubkey(),to_pubkey=k.pubkey(),
+           space=size,owner=pid,lamports=vm.minimum_balance_for_rent_exemption(size)))
+
+def meta(key,sign=False,write=False):
+    return AccountMeta(key,sign,write)
+
+def now(t):
+    c=vm.get_clock()
+    c.unix_timestamp=t
+    vm.set_clock(c)
+
+def open_match(player, error=None, rules=(21,8,1)):
+    k=Keypair()
+    send([create(k,584),Instruction(pid,bytes([1,*rules]),[
+        meta(k.pubkey(),True,True),meta(strategy),meta(player.pubkey(),True),meta(clock)])],[player,k],error)
+    return k.pubkey()
+
+def tick(m,i,err=None,keys=feeds):
+    send([Instruction(pid,bytes([2,i]),[meta(m,False,True),meta(clock),*map(meta,keys)])],error=err)
+
+def fixture(row,shift=0):
+    # Reconstitute only checked fields from captures. No network or provider signatures.
+    for key,quote in zip(feeds,row['quotes']):
+        buf=bytearray(134)
+        buf[40]=1
+        buf[41:73]=bytes(key)
+        struct.pack_into('<Q',buf,73,int(quote['p']))
+        struct.pack_into('<q',buf,93,quote['ts']+shift)
+        vm.set_account(key,Account(10_000_000,bytes(buf),oracle))
+
+creator=Keypair()
+store=Keypair()
+strategy=store.pubkey()
+def publish(rules):
+    return Instruction(pid,bytes([0,*rules]),[meta(strategy,True,True),meta(creator.pubkey(),True)])
+send([create(store,64),publish([7,9,1])],[store,creator],6)
+send([create(store,64),publish([7,12,1])],[store,creator])
+send([publish([7,12,1])],[store,creator],6)
+original=vm.get_account(strategy).data
+assert original[:4]==bytes([1,7,12,1])
+now(1797424000)
+open_match(creator,12)
+del creator,store
+
+for index in [1,2]:
+    path=Path(f'../devnet/evidence/0{index}.json')
+    doc=json.loads(path.read_text())
+    reference=json.loads(subprocess.check_output(['node','../devnet/verify.cjs',str(path)]))
+    shift=(index-1)*86400
+    now(doc['start']+shift)
+    match=open_match(Keypair())
+    for i,row in enumerate(doc['snapshots']):
+        now(row['now']+shift)
+        fixture(row,shift)
+        if i==0:
+            tick(match,1,13)
+            tick(match,0,15,feeds[::-1])
+            fixture(row,shift-10)
+            tick(match,0,19)
+            fixture(row,shift)
+        tick(match,i)
+        state=vm.get_account(match).data
+        tick(match,i,13)
+        assert vm.get_account(match).data==state
+        if i==0:tick(match,1,14)
+        if i:
+            for z,side in enumerate(reference['sides']):
+                offset=80+z*72
+                expected=side['final'] if i==6 else side['steps'][i-1]['value']
+                assert struct.unpack_from('<Q',state,offset)[0]==int(expected)
+                if i<6:
+                    rule=side['steps'][i-1]['rule']
+                    assert state[offset+67+i-1]==(255 if rule is None else rule)
+    assert state[:3]==bytes([2,7,['draw','defender','challenger'].index(reference['winner'])])
+    assert vm.get_account(strategy).data==original
+    print('match',index,reference['winner'],'all decisions and values match, simulated shift',shift)
+m=open_match(Keypair())
+now(vm.get_clock().unix_timestamp+6)
+tick(m,0)
+assert vm.get_account(m).data[0]==3
+tick(m,0,13)
+print('void and retry checks passed. Peak successful transaction CU',max(costs))
+
+# Compare additional bounded rule lists across seeded synthetic paths with
+# the independent Python scorer. Prices deliberately vary in scale.
+import random
+import sys
+sys.path.insert(0,str(Path('../devnet').resolve()))
+from crosscheck import compute
+rng=random.Random(855)
+for case in range(50):
+    start=1800000000+case*100
+    now(start)
+    rules=[5*k+rng.randrange(5) for k in rng.sample(range(5),3)]
+    m=open_match(Keypair(),rules=rules)
+    prices=[[4395990541692,137017499999,5526998137,73400611,4357423]]
+    for i in range(7):
+        stamp=start+15*i
+        now(stamp)
+        if i:
+            prices.append([x*(10000+rng.randint(-50,50))//10000 for x in prices[-1]])
+        fixture({'quotes':[dict(p=p,ts=stamp) for p in prices[-1]]})
+        tick(m,i)
+    state=vm.get_account(m).data
+    for z,side_rules in enumerate(([7,12,1],rules)):
+        ref=compute(prices,side_rules)
+        off=80+72*z
+        assert struct.unpack_from('<Q',state,off)[0]==int(ref['final'])
+        assert list(state[off+67:off+72])==[255 if row['rule'] is None else row['rule'] for row in ref['steps']]
+print('50 synthetic matches, 100 final balances and 500 decisions verified')
+
+# Use complete captured bytes when available. Run with a fresh VM clock on the
+# recorded time axis. The replay is local and does not attest RPC provenance.
+import base64
+path=Path('raw.json')
+if path.exists():
+    record=json.loads(path.read_text())
+    reference=json.loads(subprocess.check_output(['node','../devnet/verify.cjs',str(path)]))
+    now(record['start'])
+    m=open_match(Keypair())
+    for index,row in enumerate(record['snapshots']):
+        now(row['now'])
+        for key,account in zip(feeds,row['accounts'],strict=True):
+            owner=Pubkey.from_string(account['owner'])
+            raw=base64.b64decode(account['data'][0],validate=True)
+            vm.set_account(key,Account(10_000_000,raw,owner,account['executable']))
+        tick(m,index)
+    decoded=json.loads(subprocess.check_output(['node','-e',"""
+const {result}=require('./client.cjs');
+const {PublicKey}=require('@solana/web3.js');
+const owner=new PublicKey(process.argv[1]);
+const data=Buffer.from(process.argv[2],'hex');
+console.log(JSON.stringify(result({owner,data},owner),(_,v)=>typeof v==='bigint'?String(v):v));
+""",str(pid),vm.get_account(m).data.hex()]))
+    assert decoded['prices']==[[q['p'] for q in row['quotes']] for row in record['snapshots']]
+    assert decoded['winner']==reference['winner']
+    for actual,ref in zip(decoded['sides'],reference['sides']):
+        assert actual['nanoUnits']==ref['final']
+        assert actual['triggers']==[s['rule'] for s in ref['steps']]
+    print('full oracle bytes, client decode and independent replay matched',decoded['winner'])

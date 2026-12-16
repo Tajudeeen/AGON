@@ -1,5 +1,5 @@
 async function rpc(method, params = [], timeout = 5000) {
-  const response = await fetch("https://devnet-eu.magicblock.app", {
+  const response = await fetch(process.env.AGON_REGION === "as" ? "https://devnet-as.magicblock.app" : "https://devnet-eu.magicblock.app", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),

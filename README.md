@@ -4,6 +4,10 @@
 
 Open [index.html](index.html) locally or serve the project with `python -m http.server 8080`. No wallet or install is needed for practice. A 90-second market window plays in nine seconds. The match log stays in the browser.
 
+## Solana program
+
+[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. Public devnet deployment, delegation, VRF and scheduled execution remain open.
+
 ## What works
 
 - Three preset rivals, 120 historical windows and five simulated positions.
