@@ -27,6 +27,8 @@ const captures = readdirSync(folder)
       slots: data.snapshots.map((s) => s.slot),
     };
   });
+const {examples} = require("./basket_demo.cjs");
+captures.push(...examples(require("./basket.json")));
 if (!captures.length) throw Error("Missing evidence");
 const marker =
   /\/\* BEGIN AGON CAPTURES \*\/[\s\S]*?\/\* END AGON CAPTURES \*\//;

@@ -49,6 +49,10 @@ Open **MagicBlock devnet · Inspect recorded duels** below the arena and move th
 
 See [the experiment guide](devnet/README.md) for reproduction and trust limits. Run `npm ci`, `npm test`, then `python devnet/crosscheck.py devnet/evidence/*.json`. To inspect archived signatures install solders 0.29.0 and run `python devnet/svm.py devnet/evidence/*.json`. The first two samples contain normalized quotes. The third uses raw account data from the same day. The cross-day devnet test is outstanding.
 
+### Compare three simulated draws
+
+Under **MagicBlock devnet · Inspect recorded duels**, choose **Basket A**, **B** or **C**. These use the same strategy pair and the same 90 seconds of recorded MagicBlock Asia prices. Each example selects five of eight eligible feeds using a fixed local input. The viewer labels these separately from the signed duel captures. None used a live VRF callback. See the [basket experiment](program/README.md#five-of-eight-basket-experiment) for test conditions and reproduction.
+
 ## Devnet signing package
 
-After building the program, run `python deploy/test_loader.py` to exercise the loader with a disposable LiteSVM payer. Build a wallet-specific local package with `node deploy/pack.cjs PUBLIC_ADDRESS ../AGON-Devnet`. See [signing instructions](deploy/README.md). Never pass a private key. The generated folder contains the public wallet address and should stay outside the repository.
+After building the program, run `python deploy/test_loader.py` to exercise the loader with a disposable LiteSVM payer. Build a wallet-specific local package with `node deploy/pack.cjs PUBLIC_ADDRESS ../AGON-Devnet`. See [desktop and mobile signing instructions](deploy/README.md). Never pass a private key. The generated folder contains the public wallet address and should stay outside the repository.

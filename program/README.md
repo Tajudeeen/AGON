@@ -76,3 +76,17 @@ The v1 executable accepts an explicit checkpoint index. Its relocation-free buil
 For a future ER run, fund a dedicated sponsor PDA before starting a match, set a cancellation authority, quote ephemeral rent and reject insufficient funding. Use a finite iteration count and derive the first slot from the ER clock. Slot cadence must be measured against the five-second grace window. Cancel on terminal state, reconcile any missed tick, then commit the result. No sponsor is funded by this test.
 
 See [MagicBlock scheduled instructions](https://docs.magicblock.gg/pages/tools/crank/introduction) and [Hydra implementation](https://docs.magicblock.gg/pages/tools/crank/implementation).
+
+## Five-of-eight basket experiment
+
+Run `node devnet/basket_demo.cjs` from the root to score three predetermined test vectors against one recorded 90-second window. Run `npm test` for duplicate requests, altered contexts, wrong signers, expiry, subset coverage and invalid prices. To collect a new window install Python requests, then run `python devnet/capture_basket.py NEW_FILE.json`. Rebuild the viewer with `node devnet/embed.cjs` after checking and replacing the recording.
+
+The model binds the program, queue, match, strategy, creator, challenger, ordered rules, nonce, slot, time and eight feed definitions before the simulated callback. The nonce and clock must come from a trusted opening. The 120-second expiry is an AGON test setting. The registry rejects repeated callbacks within a process. A SHA-256 stream and rejection sampling choose five distinct assets without modulo bias. Both strategies receive identical prices. A feed failure invalidates the replay rather than changing the draw.
+
+The three samples use fixed inputs 0, 1 and 2 in separate test runs, with dummy identities and a recorded price window. The local signer flag, pending request map and clock are test inputs. They cannot establish that a real oracle signed, that a request persisted across restarts or that players committed before these prices were recorded. Do not pass this simulator a wallet key. The v1 Solana program still uses five fixed feeds.
+
+A future program needs a persistent request account, signed opening, real VRF invocation, scoped callback verification by the Solana runtime, a trusted clock, and support for the selected feed addresses in every checkpoint. The current deployment package cannot run that version.
+
+- [MagicBlock VRF quickstart](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/quickstart)
+- [Callback validation](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/best-practices)
+- [Feed IDs and exponents](https://github.com/magicblock-labs/real-time-pricing-oracle/blob/main/pyth_lazer_list.json)

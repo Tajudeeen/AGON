@@ -3,14 +3,14 @@ const { rpc } = require("./rpc.cjs");
 const owner = new PublicKey("PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd");
 // IDs and exponent -8 from magicblock-labs/real-time-pricing-oracle/pyth_lazer_list.json
 const ids = { BTC: 1, ETH: 2, SOL: 6, XRP: 14, DOGE: 13 };
-const addresses = Object.values(ids).map(
-  (id) =>
-    PublicKey.findProgramAddressSync(
+function feedAddress(id) {
+  return PublicKey.findProgramAddressSync(
       ["price_feed", "pyth-lazer", String(id)].map((s) => Buffer.from(s)),
       owner,
-    )[0],
-);
-function decode(v, i, now) {
+    )[0];
+}
+const addresses = Object.values(ids).map(feedAddress);
+function decode(v, i, now, expected = addresses) {
   if (
     !v ||
     v.owner !== owner.toBase58() ||
@@ -22,7 +22,7 @@ function decode(v, i, now) {
   if (
     b.length !== 134 ||
     b[40] !== 1 ||
-    !b.subarray(41, 73).equals(addresses[i].toBuffer())
+    !b.subarray(41, 73).equals(expected[i].toBuffer())
   )
     throw Error("layout or feed ID " + i);
   const p = b.readBigInt64LE(73),
@@ -43,5 +43,5 @@ async function read() {
   const quotes = r.value.map((v, i) => decode(v, i, now));
   return { slot: r.context.slot, now, quotes, accounts: r.value.map(v => ({ owner:v.owner, data:v.data, executable:v.executable })) };
 }
-module.exports = { read, decode, ids, addresses };
+module.exports = { read, decode, ids, addresses, feedAddress };
 if (require.main === module) read().then(console.log);

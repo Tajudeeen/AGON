@@ -19,3 +19,9 @@ The compiled program runs in LiteSVM. A [bounded checkpoint driver](../program/R
 3. Exercise MagicBlock scheduled execution with the creator and challenger clients closed. Confirm each update is applied only once and a failed checkpoint can be voided.
 4. Commit the final result to Solana and replay the recorded quotes independently against that result.
 5. Confirm another challenger can reuse the same published account on a later day without the creator signing. Record program IDs, explorer links and failure traces.
+
+## Basket capture
+
+A read-only check returned accounts for BTC, ETH, SOL, XRP, DOGE, SUI, ADA and AVAX on the EU and Asia endpoints. The first Asia recording reached checkpoint three six seconds late and was discarded. A new recording on a persistent connection collected seven rows at offsets of 0, 15, 30, 45, 61, 75 and 90 seconds. The raw account fields are in basket.json, covering slots 1347065177 through 1347074179.
+
+The three predefined local examples all favored the defender on this window. They share one price path and are not independent observations. The capture checks data access and replay. No random request, delegated match or chain settlement occurred.

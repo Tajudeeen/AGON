@@ -391,6 +391,9 @@
         font-size: 18px;
       }
     }
+    #basketPanel {margin-top:14px;background:#211b33;border-left:3px solid #bf96ff;padding:16px}
+    #basketPanel small {color:#ceb4ff}
+    #drawAssets {margin:10px 0;font-size:clamp(16px,3vw,22px)}
     #auditPanel {margin:12px 0 22px;padding:16px;border-left:3px solid #ddf87a;background:#1b2020}
     #auditPanel small {color:#ddf87a}
     #auditCount {font-size:21px;letter-spacing:-.5px;font-weight:bold;margin:8px 0}
@@ -447,10 +450,17 @@
         MagicBlock devnet · Inspect recorded duels
       </summary>
       <p>
-        Recorded five-feed samples, locally signed rules and simulated results.
+        Recorded MagicBlock prices and simulated balances. Select a duel or compare three baskets from the same 90 seconds.
         No on-chain settlement.
       </p>
       <div id="rounds" class="row" style="justify-content: start"></div>
+      <div id="basketPanel" hidden>
+        <small>Historical experiment · Simulated draw</small>
+        <h3 id="drawAssets"></h3>
+        <p>Three fixed test inputs choose five of eight recorded assets. Both strategies stay the same.
+          No live VRF request, player signatures or settlement.</p>
+        <b id="drawOutcome"></b>
+      </div>
       <p id="timecode"></p>
       <input
         aria-label="Replay checkpoint"
@@ -1013,7 +1023,7 @@
       el("log").showModal();
     }
     setup();
-    /* BEGIN AGON CAPTURES */ const captures=[{"digest":"755372de4d1e2e82f1fe2e61757dc1a620875d68d6dee128975b2ea981dad93a","sides":[{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000218966893"},{"checkpoint":2,"rule":1,"action":1,"value":"1000343797594"},{"checkpoint":3,"rule":7,"action":2,"value":"999838580593"},{"checkpoint":4,"rule":12,"action":2,"value":"999764776250"},{"checkpoint":5,"rule":1,"action":1,"value":"1000173560479"}],"final":"1001572603821"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000218966893"},{"checkpoint":2,"rule":1,"action":1,"value":"1000343797594"},{"checkpoint":3,"rule":21,"action":1,"value":"999838580593"},{"checkpoint":4,"rule":21,"action":1,"value":"999762975606"},{"checkpoint":5,"rule":1,"action":1,"value":"1000224960807"}],"final":"1001624076047"}],"start":1797424026,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","93U31cEPTR8cccCT58HsMDTy8FnZ7M8vsrA38efTgWYn"],"slots":[1334387024,1334388501,1334389985,1334391465,1334392948,1334394432,1334395923]},{"digest":"fe7dae496a7605cff625572cc546888530fe66dd3b1c1b672577e6a7a9af1cb9","sides":[{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000094736025"},{"checkpoint":2,"rule":7,"action":2,"value":"999622518903"},{"checkpoint":3,"rule":12,"action":2,"value":"999213833688"},{"checkpoint":4,"rule":12,"action":2,"value":"999079524070"},{"checkpoint":5,"rule":1,"action":1,"value":"999336459865"}],"final":"997899636806"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000094736025"},{"checkpoint":2,"rule":21,"action":1,"value":"999622518903"},{"checkpoint":3,"rule":21,"action":1,"value":"999179643915"},{"checkpoint":4,"rule":21,"action":1,"value":"999012226187"},{"checkpoint":5,"rule":21,"action":1,"value":"999331672674"}],"final":"997894856499"}],"start":1797424125,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","EdtXp5TgELtyfTo2Sh4pBGQxvwgC3ggfvS3jeYgCtRDc"],"slots":[1334396830,1334398307,1334399795,1334401285,1334402775,1334404263,1334405749]},{"checkedBytes":584,"digest":"93729d45e242ccba4a58ae3b1617fc1c017c903236da7fb88095ccc59b43e0a6","sides":[{"steps":[{"checkpoint":1,"rule":12,"action":2,"value":"999721109651"},{"checkpoint":2,"rule":7,"action":2,"value":"999489231606"},{"checkpoint":3,"rule":1,"action":1,"value":"999500316246"},{"checkpoint":4,"rule":7,"action":2,"value":"998515378275"},{"checkpoint":5,"rule":1,"action":1,"value":"999465448547"}],"final":"999639213555"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"999721109651"},{"checkpoint":2,"rule":21,"action":1,"value":"999463486004"},{"checkpoint":3,"rule":21,"action":1,"value":"999467661249"},{"checkpoint":4,"rule":21,"action":1,"value":"998482755456"},{"checkpoint":5,"rule":21,"action":1,"value":"999562557331"}],"final":"999736339223"}],"start":1797427092,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","FshhRBbX7vJ6ENjgbQSU2mBDHf8h6mxCsU9Kx2Adebm3"],"slots":[1345066872,1345068353,1345069853,1345071354,1345072854,1345074353,1345075853]}]; /* END AGON CAPTURES */
+    /* BEGIN AGON CAPTURES */ const captures=[{"digest":"755372de4d1e2e82f1fe2e61757dc1a620875d68d6dee128975b2ea981dad93a","sides":[{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000218966893"},{"checkpoint":2,"rule":1,"action":1,"value":"1000343797594"},{"checkpoint":3,"rule":7,"action":2,"value":"999838580593"},{"checkpoint":4,"rule":12,"action":2,"value":"999764776250"},{"checkpoint":5,"rule":1,"action":1,"value":"1000173560479"}],"final":"1001572603821"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000218966893"},{"checkpoint":2,"rule":1,"action":1,"value":"1000343797594"},{"checkpoint":3,"rule":21,"action":1,"value":"999838580593"},{"checkpoint":4,"rule":21,"action":1,"value":"999762975606"},{"checkpoint":5,"rule":1,"action":1,"value":"1000224960807"}],"final":"1001624076047"}],"start":1797424026,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","93U31cEPTR8cccCT58HsMDTy8FnZ7M8vsrA38efTgWYn"],"slots":[1334387024,1334388501,1334389985,1334391465,1334392948,1334394432,1334395923]},{"digest":"fe7dae496a7605cff625572cc546888530fe66dd3b1c1b672577e6a7a9af1cb9","sides":[{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000094736025"},{"checkpoint":2,"rule":7,"action":2,"value":"999622518903"},{"checkpoint":3,"rule":12,"action":2,"value":"999213833688"},{"checkpoint":4,"rule":12,"action":2,"value":"999079524070"},{"checkpoint":5,"rule":1,"action":1,"value":"999336459865"}],"final":"997899636806"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"1000094736025"},{"checkpoint":2,"rule":21,"action":1,"value":"999622518903"},{"checkpoint":3,"rule":21,"action":1,"value":"999179643915"},{"checkpoint":4,"rule":21,"action":1,"value":"999012226187"},{"checkpoint":5,"rule":21,"action":1,"value":"999331672674"}],"final":"997894856499"}],"start":1797424125,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","EdtXp5TgELtyfTo2Sh4pBGQxvwgC3ggfvS3jeYgCtRDc"],"slots":[1334396830,1334398307,1334399795,1334401285,1334402775,1334404263,1334405749]},{"checkedBytes":584,"digest":"93729d45e242ccba4a58ae3b1617fc1c017c903236da7fb88095ccc59b43e0a6","sides":[{"steps":[{"checkpoint":1,"rule":12,"action":2,"value":"999721109651"},{"checkpoint":2,"rule":7,"action":2,"value":"999489231606"},{"checkpoint":3,"rule":1,"action":1,"value":"999500316246"},{"checkpoint":4,"rule":7,"action":2,"value":"998515378275"},{"checkpoint":5,"rule":1,"action":1,"value":"999465448547"}],"final":"999639213555"},{"steps":[{"checkpoint":1,"rule":null,"action":4,"value":"999721109651"},{"checkpoint":2,"rule":21,"action":1,"value":"999463486004"},{"checkpoint":3,"rule":21,"action":1,"value":"999467661249"},{"checkpoint":4,"rule":21,"action":1,"value":"998482755456"},{"checkpoint":5,"rule":21,"action":1,"value":"999562557331"}],"final":"999736339223"}],"start":1797427092,"keys":["HZ8MbHK7RJGiWyevS2gDDH5L77eM58sgAwNMoj7xcLgx","FshhRBbX7vJ6ENjgbQSU2mBDHf8h6mxCsU9Kx2Adebm3"],"slots":[1345066872,1345068353,1345069853,1345071354,1345072854,1345074353,1345075853]},{"digest":"0364fe477965becfce264b7b83811fb10ae0f2423693d482937b746bb313152c","sides":[{"steps":[{"checkpoint":1,"rule":12,"action":2,"value":"999521895741"},{"checkpoint":2,"rule":12,"action":2,"value":"999052148780"},{"checkpoint":3,"rule":1,"action":1,"value":"999205877205"},{"checkpoint":4,"rule":1,"action":1,"value":"1000457344162"},{"checkpoint":5,"rule":null,"action":4,"value":"1001337627379"}],"final":"999420815020"},{"steps":[{"checkpoint":1,"rule":21,"action":1,"value":"999521895741"},{"checkpoint":2,"rule":21,"action":1,"value":"998959593098"},{"checkpoint":3,"rule":21,"action":1,"value":"999106165189"},{"checkpoint":4,"rule":1,"action":1,"value":"1000357507260"},{"checkpoint":5,"rule":null,"action":4,"value":"1001237702632"}],"final":"999321081553"}],"winner":"defender","start":1797447080,"slots":[1347065177,1347066679,1347068179,1347069680,1347071248,1347072678,1347074179],"basket":["ADA","DOGE","SOL","BTC","SUI"],"rules":[[7,12,1],[21,8,1]]},{"digest":"0364fe477965becfce264b7b83811fb10ae0f2423693d482937b746bb313152c","sides":[{"steps":[{"checkpoint":1,"rule":12,"action":2,"value":"999595287658"},{"checkpoint":2,"rule":12,"action":2,"value":"999188511773"},{"checkpoint":3,"rule":1,"action":1,"value":"999302190020"},{"checkpoint":4,"rule":1,"action":1,"value":"1000597509978"},{"checkpoint":5,"rule":null,"action":4,"value":"1001419030146"}],"final":"999182526444"},{"steps":[{"checkpoint":1,"rule":21,"action":1,"value":"999595287658"},{"checkpoint":2,"rule":21,"action":1,"value":"999084181537"},{"checkpoint":3,"rule":21,"action":1,"value":"999191975435"},{"checkpoint":4,"rule":1,"action":1,"value":"1000487152530"},{"checkpoint":5,"rule":null,"action":4,"value":"1001308582091"}],"final":"999072325057"}],"winner":"defender","start":1797447080,"slots":[1347065177,1347066679,1347068179,1347069680,1347071248,1347072678,1347074179],"basket":["ETH","ADA","BTC","SOL","DOGE"],"rules":[[7,12,1],[21,8,1]]},{"digest":"0364fe477965becfce264b7b83811fb10ae0f2423693d482937b746bb313152c","sides":[{"steps":[{"checkpoint":1,"rule":12,"action":2,"value":"999583598879"},{"checkpoint":2,"rule":12,"action":2,"value":"999201960052"},{"checkpoint":3,"rule":1,"action":1,"value":"999406077096"},{"checkpoint":4,"rule":1,"action":1,"value":"1000805755647"},{"checkpoint":5,"rule":null,"action":4,"value":"1001508867906"}],"final":"999463887660"},{"steps":[{"checkpoint":1,"rule":21,"action":1,"value":"999583598879"},{"checkpoint":2,"rule":21,"action":1,"value":"999100423513"},{"checkpoint":3,"rule":21,"action":1,"value":"999308694804"},{"checkpoint":4,"rule":1,"action":1,"value":"1000708236971"},{"checkpoint":5,"rule":null,"action":4,"value":"1001411280719"}],"final":"999366499736"}],"winner":"defender","start":1797447080,"slots":[1347065177,1347066679,1347068179,1347069680,1347071248,1347072678,1347074179],"basket":["ADA","DOGE","XRP","ETH","SUI"],"rules":[[7,12,1],[21,8,1]]}]; /* END AGON CAPTURES */
     let viewed = 0;
     function inspectRound(n) {
       viewed = n;
@@ -1026,6 +1036,14 @@
       el("timecode").textContent =
         stamp + " UTC · " + i * 15 + "s · ER slot " + round.slots[i];
       el("receipt").textContent = round.digest;
+      el("basketPanel").hidden = !round.basket;
+      if (round.basket) {
+        el("drawAssets").textContent = round.basket.join(" / ");
+        const gap = BigInt(round.sides[0].final) - BigInt(round.sides[1].final);
+        el("drawOutcome").textContent = i<6 ? "Inspecting checkpoint "+i+" of 6" :
+          gap===0n ? "Draw" : (gap>0n?"Defender":"Challenger") +
+          " finished ahead by " + (Math.abs(Number(gap))/1e8).toFixed(8) + " bp";
+      }
       el("auditPanel").hidden = !round.checkedBytes;
       el("auditCount").textContent = round.checkedBytes
         ? round.checkedBytes + " / 584 bytes matched"
@@ -1037,7 +1055,7 @@
         const tag = document.createElement("small");
         tag.style.textTransform = "none";
         tag.textContent =
-          (j ? "Challenger" : "Defender") + " / " + round.keys[j].slice(0, 8);
+          (j ? "Challenger" : "Defender") + " / " + (round.basket ? encodeRules(round.rules[j]) : round.keys[j].slice(0, 8));
         const value = document.createElement("div");
         value.className = "score";
         const units =
@@ -1066,7 +1084,8 @@
     }
     captures.forEach((r, i) => {
       const b = document.createElement("button");
-      b.textContent = "Duel " + (i + 1) + (r.checkedBytes ? " · VM replay" : "");
+      b.textContent = r.basket ? "Basket " + "ABC"[i - captures.length + 3]
+        : "Duel " + (i + 1) + (r.checkedBytes ? " · VM replay" : "");
       b.onclick = () => inspectRound(i);
       el("rounds").append(b);
     });
