@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env*
+node_modules/
+target/
+*.key
+*keypair*.json
+research/*.zip
+research/prices.npy
+research/raw.bin
+research/score??
+research/rules.txt
+research/audit
+research/daily*.csv

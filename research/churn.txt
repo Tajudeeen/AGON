@@ -1,0 +1,24 @@
+00 6 44 lost mean points 0.5446524826513447 0.5404252424965119
+3 min count 930 mix distance 0.02015988877302749 adjusted top retention 6 adjusted points 0.5404887369491012
+18 min count 91 mix distance 0.14250955856795272 adjusted top retention 18 adjusted points 0.544865021264875
+vs first champ (7, 12, 1) early best response (21, 8, 1) [0.58446298 0.53910323 0.55630865 0.57351408 0.57664234 0.57247132]
+entrants vs displaced 0.5184676595799688
+entrants vs displaced 0.5433982145370666
+10 5 45 lost mean points 0.5411307410508139 0.5326393394089822
+3 min count 930 mix distance 0.02015988877302749 adjusted top retention 5 adjusted points 0.5329959121923992
+18 min count 91 mix distance 0.14250955856795272 adjusted top retention 14 adjusted points 0.5373355889756146
+vs first champ (7, 12, 1) early best response (21, 8, 1) [0.5729927  0.54535975 0.56256517 0.5818561  0.55995829 0.58289885]
+entrants vs displaced 0.5137615056836469
+entrants vs displaced 0.5388894467402173
+01 47 3 lost mean points 0.6743919824430998 0.6979551788015059
+3 min count 930 mix distance 0.02015988877302749 adjusted top retention 47 adjusted points 0.6979089905008284
+18 min count 91 mix distance 0.14250955856795272 adjusted top retention 46 adjusted points 0.6820526019659684
+vs first champ (4, 9, 18) early best response (4, 14, 20) [0.49843587 0.51668405 0.50782065 0.51564129 0.49843587 0.50469239]
+entrants vs displaced 0.49272004016529564
+entrants vs displaced 0.509133742710385
+11 46 4 lost mean points 0.6759562476392127 0.7006536173709657
+3 min count 930 mix distance 0.02015988877302749 adjusted top retention 46 adjusted points 0.7005453746053101
+18 min count 91 mix distance 0.14250955856795272 adjusted top retention 45 adjusted points 0.6844889381586938
+vs first champ (4, 9, 18) early best response (4, 14, 20) [0.49426486 0.51511992 0.52241919 0.51042753 0.50521376 0.50938478]
+entrants vs displaced 0.4848909454292666
+entrants vs displaced 0.5025742961418144

@@ -1,0 +1,49 @@
+windows, efficiency cuts 5754 0.3451098537197821 0.5600140978921585
+delay seconds 0
+cost bp per one-way turnover 0 between-family SS fraction 0.8505838321896767
+all 5754 10pp top shares M/C/D [0.35331943 0.46315607 0.1835245 ] ties 0 median top gap bp 0.5043989778880098
+M vs C all 9 pairings win fraction 0.4546402502606882 parameter-sensitive windows 0.0
+chop 1918 10pp top shares M/C/D [0.31178311 0.57090719 0.1173097 ] ties 0 median top gap bp 0.5352383791590309
+M vs C all 9 pairings win fraction 0.37069864442127215 parameter-sensitive windows 0.0
+trend 1918 10pp top shares M/C/D [0.3806048  0.34150156 0.27789364] ties 0 median top gap bp 0.4771870803466083
+M vs C all 9 pairings win fraction 0.543274244004171 parameter-sensitive windows 0.0
+Jan-Mar highest mean settings (pp) [ 5 15 15] Apr-Jun mean bp by family & setting [[0.17645768 0.12934796 0.08223845]
+ [0.27067774 0.31778808 0.36489863]
+ [0.23957218 0.25557685 0.27158161]]
+held-out best vs mean of other two bp [0.07066447 0.07066572 0.0240071 ]
+delay seconds 0
+cost bp per one-way turnover 1 between-family SS fraction 0.7972294884051523
+all 5754 10pp top shares M/C/D [0.20924574 0.28362878 0.50712548] ties 0 median top gap bp 0.4388816145806107
+M vs C all 9 pairings win fraction 0.46195883057196924 parameter-sensitive windows 0.4099756690997567
+chop 1918 10pp top shares M/C/D [0.17987487 0.39051095 0.42961418] ties 0 median top gap bp 0.4121725326960979
+M vs C all 9 pairings win fraction 0.38610821457536787 parameter-sensitive windows 0.38425443169968715
+trend 1918 10pp top shares M/C/D [0.22054223 0.17778936 0.6016684 ] ties 0 median top gap bp 0.5018360566699798
+M vs C all 9 pairings win fraction 0.543216313289306 parameter-sensitive windows 0.42700729927007297
+Jan-Mar highest mean settings (pp) [5 5 5] Apr-Jun mean bp by family & setting [[-0.19465788 -0.61293757 -1.03120157]
+ [-0.10081871 -0.42489157 -0.74895783]
+ [ 0.11909373  0.01479747 -0.08949772]]
+held-out best vs mean of other two bp [0.62741169 0.48610599 0.15644386]
+delay seconds 1
+cost bp per one-way turnover 0 between-family SS fraction 0.850609857928139
+all 5754 10pp top shares M/C/D [0.36565867 0.45898505 0.17535627] ties 0 median top gap bp 0.49608606915607645
+M vs C all 9 pairings win fraction 0.46195883057196924 parameter-sensitive windows 0.0001737921445950643
+chop 1918 10pp top shares M/C/D [0.31751825 0.56673618 0.11574557] ties 0 median top gap bp 0.5229204372769747
+M vs C all 9 pairings win fraction 0.3806047966631908 parameter-sensitive windows 0.0
+trend 1918 10pp top shares M/C/D [0.39520334 0.34306569 0.26173097] ties 0 median top gap bp 0.48424428168269973
+M vs C all 9 pairings win fraction 0.5464604333217472 parameter-sensitive windows 0.0005213764337851929
+Jan-Mar highest mean settings (pp) [ 5 15 15] Apr-Jun mean bp by family & setting [[0.18712545 0.15066858 0.11421178]
+ [0.26003935 0.29649639 0.33295349]
+ [0.23606539 0.24854847 0.26103158]]
+held-out best vs mean of other two bp [0.05468527 0.05468562 0.01872465]
+delay seconds 1
+cost bp per one-way turnover 1 between-family SS fraction 0.7955092029894686
+all 5754 10pp top shares M/C/D [0.21411192 0.2787626  0.50712548] ties 0 median top gap bp 0.43338729830311173
+M vs C all 9 pairings win fraction 0.47003051017649555 parameter-sensitive windows 0.41449426485922836
+chop 1918 10pp top shares M/C/D [0.18091762 0.38112617 0.4379562 ] ties 0 median top gap bp 0.4033143353504576
+M vs C all 9 pairings win fraction 0.3950295446645812 parameter-sensitive windows 0.40145985401459855
+trend 1918 10pp top shares M/C/D [0.225756   0.17205422 0.60218978] ties 0 median top gap bp 0.49219328654592776
+M vs C all 9 pairings win fraction 0.5475611169041826 parameter-sensitive windows 0.4186652763295099
+Jan-Mar highest mean settings (pp) [5 5 5] Apr-Jun mean bp by family & setting [[-0.18401184 -0.59163995 -0.99925342]
+ [-0.1114501  -0.44617498 -0.7808926 ]
+ [ 0.1155847   0.00776667 -0.10005025]]
+held-out best vs mean of other two bp [0.61143485 0.50208369 0.16172649]
