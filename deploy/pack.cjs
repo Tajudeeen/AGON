@@ -1,0 +1,19 @@
+const fs=require('node:fs'),path=require('node:path');
+const web3=require('@solana/web3.js');
+const {plan}=require('./loader.js')(web3);
+async function pack(){
+ const payer=new web3.PublicKey(process.argv[2]);
+ const bytes=fs.readFileSync(path.join(__dirname,'../program/agon.so'));
+ const sha=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ const {program}=await plan(payer,bytes,sha,{buffer:1,program:1});
+ const folder=path.resolve(process.argv[3]);
+ fs.mkdirSync(folder,{recursive:true});
+ for(const name of ['app.js','loader.js','index.html','start.cjs','Launch.cmd','README.md'])
+  fs.copyFileSync(path.join(__dirname,name),path.join(folder,name));
+ const lib=path.dirname(require.resolve('@solana/web3.js'));
+ fs.copyFileSync(path.join(lib,'index.iife.min.js'),path.join(folder,'web3.js'));
+ fs.copyFileSync(path.join(lib,'../LICENSE'),path.join(folder,'web3-LICENSE'));
+ fs.writeFileSync(path.join(folder,'agon.so'),bytes);
+ fs.writeFileSync(path.join(folder,'config.js'),'const AGON = Object.freeze('+JSON.stringify({wallet:payer.toBase58(),sha,program:program.toBase58()})+');\n');
+}
+pack().catch(e=>{console.error(e);process.exitCode=1});

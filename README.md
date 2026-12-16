@@ -40,3 +40,7 @@ Codes are public, copyable practice configurations. They do not authenticate the
 Open **MagicBlock devnet · Inspect recorded duels** below the arena and move the checkpoint slider. The capture tool samples five MagicBlock USD accounts and evaluates two signed strategies off-chain. These records are separate from practice mode. The local Solana VM checks signatures only.
 
 See [the experiment guide](devnet/README.md) for reproduction and trust limits. Run `npm ci`, `npm test`, then `python devnet/crosscheck.py devnet/evidence/*.json`. To inspect archived signatures install solders 0.29.0 and run `python devnet/svm.py devnet/evidence/*.json`. The two bundled samples cover one day. The cross-day devnet test is outstanding.
+
+## Devnet signing package
+
+After building the program, run `python deploy/test_loader.py` to exercise the loader with a disposable LiteSVM payer. Build a wallet-specific local package with `node deploy/pack.cjs PUBLIC_ADDRESS ../AGON-Devnet`. See [signing instructions](deploy/README.md). Never pass a private key. The generated folder contains the public wallet address and should stay outside the repository.

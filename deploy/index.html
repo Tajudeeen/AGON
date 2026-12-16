@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGON · Devnet deployment</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui;background:#0e0e17;color:#faf8ff;margin:auto;max-width:720px;padding:5vh 20px}
+h1{font-size:clamp(34px,6vw,54px);line-height:1;letter-spacing:-.05em;margin:28px 0 16px}
+strong{font-style:italic;letter-spacing:-.05em;font-size:26px}span{color:#dffa77;font:13px monospace}
+header{display:flex;align-items:center;justify-content:space-between}
+article{border:1px solid #39364e;padding:20px;background:#1a1927;border-radius:14px}
+p,li{color:#c8c3d9}small{display:block;color:#bba2ff;font-weight:600;margin:8px 0 4px}
+code,output{overflow-wrap:anywhere;font-size:14px}button{background:#dffa77;color:#171820;padding:14px 20px;border-radius:10px;font-weight:bold;font-size:15px;cursor:pointer;border:none;margin:12px 5px 0 0}
+button:disabled{opacity:.5;cursor:default}#go{background:#bc9aff}output{display:block;padding:18px 0;font-weight:600}
+progress{width:100%;accent-color:#c39bff}a{color:#c39bff}
+</style>
+<header><strong>⟋⟋ AGON</strong><span>SOLANA / DEVNET ONLY</span></header>
+<h1>Deploy the duel program</h1>
+<p>Keep Phantom or Solflare on Devnet. Your connected wallet pays the network fees and retains upgrade authority. This page never needs a seed phrase or private key.</p>
+<article>
+<small>Required wallet</small><code id="wallet"></code>
+<small>Expected program address</small><code id="address"></code>
+<small>Program SHA-256</small><code id="digest"></code>
+<small>Estimated rent and base fees</small><div id="estimate">Connect to check current devnet costs.</div>
+</article>
+<p>Approve buffer creation, up to 12 data writes, then deployment. The loader reuses the buffer rent. Closing early may leave devnet SOL in your buffer. Reopen this page with the same wallet to resume.</p>
+<button id="phantom">Phantom</button><button id="solflare">Solflare</button>
+<button hidden id="go">Sign and deploy on Devnet</button>
+<output id="status" role="status">Connect to review. Connecting does not sign.</output>
+<progress id="progress" max="14" value="0"></progress>
+<ol id="receipts"></ol>
+<p>This deploys the fixed-basket Solana program only. MagicBlock delegation, VRF and unattended scheduling are separate steps.</p>
+<script src="web3.js"></script><script src="loader.js"></script><script src="config.js"></script><script src="app.js"></script>
+</html>
