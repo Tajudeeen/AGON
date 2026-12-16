@@ -7,9 +7,16 @@ async function pack(){
  const sha=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
  const {program}=await plan(payer,bytes,sha,{buffer:1,program:1});
  const folder=path.resolve(process.argv[3]);
+ const mobile=process.argv[4]==='--mobile';
+ if(mobile && fs.existsSync(folder) && fs.readdirSync(folder).length)
+   throw Error('Choose an empty output directory for the mobile package.');
  fs.mkdirSync(folder,{recursive:true});
- for(const name of ['app.js','loader.js','index.html','start.cjs','Launch.cmd','README.md'])
-  fs.copyFileSync(path.join(__dirname,name),path.join(folder,name));
+ const files=['app.js','loader.js','index.html'];
+ if(!mobile)files.push('start.cjs','Launch.cmd','README.md');
+ for(const name of files){
+   const source=mobile && name!=='loader.js'?'mobile':'.';
+   fs.copyFileSync(path.join(__dirname,source,name),path.join(folder,name));
+ }
  const lib=path.dirname(require.resolve('@solana/web3.js'));
  fs.copyFileSync(path.join(lib,'index.iife.min.js'),path.join(folder,'web3.js'));
  fs.copyFileSync(path.join(lib,'../LICENSE'),path.join(folder,'web3-LICENSE'));
