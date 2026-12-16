@@ -153,11 +153,30 @@ if path.exists():
     # Neither the strategy keypair nor the creator is available here.
     player=Keypair()
     m=open_match(player)
-    other=open_match(Keypair(), rules=(0, 6, 12))
+    second=Keypair()
+    other=open_match(second, rules=(0, 6, 12))
     assert m != other
     opening=dict(program=str(pid), strategy=str(strategy), challenger=str(player.pubkey()),
                  match=str(m), start=record['start'], rules=[[7,12,1],[21,8,1]])
-    del player
+    alternate=dict(opening,match=str(other),challenger=str(second.pubkey()),
+                   rules=[[7,12,1],[0,6,12]])
+    del player,second
+    bridge=subprocess.Popen(['node','keeper_fixture.cjs'], text=True,
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    def observe(context,expected,drop=False):
+        address=Pubkey.from_string(context['match'])
+        account=vm.get_account(address)
+        observed=dict(now=vm.get_clock().unix_timestamp,address=str(address),
+                      data=account.data.hex(),owner=str(account.owner),executable=account.executable)
+        print(json.dumps(dict(opening=context,observation=observed)),file=bridge.stdin,flush=True)
+        decision=json.loads(bridge.stdout.readline())
+        assert decision['kind']==expected,decision
+        if 'data' in decision and not drop:
+            accounts=[meta(Pubkey.from_string(k),sign,write) for k,sign,write in decision['keys']]
+            assert all(not a.is_signer for a in accounts)
+            send([Instruction(Pubkey.from_string(decision['program']),
+                              bytes.fromhex(decision['data']),accounts)])
+        return decision
     void_state=None
     for index,row in enumerate(record['snapshots']):
         now(row['now'])
@@ -166,14 +185,20 @@ if path.exists():
             raw=base64.b64decode(account['data'][0],validate=True)
             vm.set_account(key,Account(10_000_000,raw,owner,account['executable']))
         before=vm.get_account(other).data
-        tick(m,index)
+        if index==2:
+            assert observe(opening,'tick',drop=True)['attempt']==1
+            observe(opening,'wait')
+            now(row['now']+1)
+        assert observe(opening,'tick')['attempt']==(2 if index==2 else 1)
+        if index<6:
+            observe(opening,'wait')
         assert vm.get_account(other).data==before
         settled=vm.get_account(m).data
         if index<3:
-            tick(other,index)
+            observe(alternate,'tick')
             tick(other,index,13)
         elif index==4:
-            tick(other,3)
+            observe(alternate,'requestVoid')
             void_state=vm.get_account(other).data
             assert void_state[:3]==bytes([3,3,0])
             tick(other,3,13)
@@ -181,6 +206,11 @@ if path.exists():
             assert vm.get_account(other).data==void_state
         assert vm.get_account(m).data==settled
         assert vm.get_account(strategy).data==original
+    assert observe(opening,'settled')['winner']==reference['winner']
+    assert observe(alternate,'void')['index']==3
+    bridge.stdin.close()
+    assert bridge.wait(timeout=10)==0
+    print('keeper: one dropped transaction retried, players absent after open')
     tick(m,6,13)
     assert vm.get_account(m).data==settled
     print('overlapping challenges: one settled, one void at 45s, duplicate ticks rejected')

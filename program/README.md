@@ -51,3 +51,28 @@ The first command compares a saved LiteSVM result with a reconstruction from the
 The VM test also starts two overlapping matches on the same immutable strategy after dropping the creator keys. It alternates their transactions, omits one 45-second checkpoint and submits the late tick at 60 seconds. Only that match goes void. Duplicate ticks fail and the other result remains unchanged. This exercises interleaved execution in one local VM. It does not measure validator concurrency or run a scheduler.
 
 To deliberately replace the example with a fresh run, execute `python test_vm.py --export` from this directory. The local public addresses change on each export. The file contains public identifiers and account bytes only. Rebuild the viewer with `node devnet/embed.cjs` from the root. The viewer displays a build-time comparison, with no RPC requests.
+
+## Bounded checkpoint driver
+
+Run `python test_vm.py` from this directory after the build. For the raw capture, the test removes both challenger keys and the creator key before ticking. The local driver reads the VM clock and account bytes, then builds the next unsigned instruction. A disposable VM payer signs. The test drops one send at 30s, retries one second later, and skips a separate match's 45s observation. It checks the late void and the complete independent settlement.
+
+| Decision | Limit |
+| --- | --- |
+| Due time | Opening time plus 15 seconds per checkpoint, including checkpoint zero |
+| Submission | At most one attempt per observed second, three per checkpoint through due time plus five seconds |
+| Late checkpoint | Up to three attempts to request a void using the outstanding index. Never substitute another sample |
+| Funding | A local test payer covers fees. Limit each driver to 24 attempts including void requests |
+| Expiry | Stop sending after 105 seconds. Report recovery required until a terminal account is observed |
+| Recovery | Re-read the account. A separate funded caller can submit the missed index to record a void. Never infer a win or void from a timeout |
+
+The attempt budget lives in one process. A restart resets it. The program itself rejects duplicate indices. A production scheduler must persist its budget and reconcile outstanding transactions before retrying. Polling uses the chain clock, not wall time. In this local test the harness supplies the clock and feeds.
+
+### MagicBlock boundary
+
+The SDK preflight reads the match and its delegation record in one confirmed request and checks the expected validator. Tests use mock RPC data. The Hydra address helper derives the ephemeral crank address from the sponsor and match-specific seed. Neither helper delegates an account or installs a schedule.
+
+The v1 executable accepts an explicit checkpoint index. Its relocation-free build has no CPI support. A repeating instruction with a fixed index cannot advance a duel. A separate on-chain adapter or program revision is required to derive the index from current state, verify the scheduled caller and invoke the checkpoint. The existing wallet deployment package only covers v1.
+
+For a future ER run, fund a dedicated sponsor PDA before starting a match, set a cancellation authority, quote ephemeral rent and reject insufficient funding. Use a finite iteration count and derive the first slot from the ER clock. Slot cadence must be measured against the five-second grace window. Cancel on terminal state, reconcile any missed tick, then commit the result. No sponsor is funded by this test.
+
+See [MagicBlock scheduled instructions](https://docs.magicblock.gg/pages/tools/crank/introduction) and [Hydra implementation](https://docs.magicblock.gg/pages/tools/crank/implementation).

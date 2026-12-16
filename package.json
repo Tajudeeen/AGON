@@ -19,7 +19,8 @@
   },
   "homepage": "https://github.com/Tajudeeen/AGON#readme",
   "dependencies": {
-    "@solana/web3.js": "^1.98.4"
+    "@magicblock-labs/ephemeral-rollups-sdk": "0.20.1",
+    "@solana/web3.js": "1.98.4"
   },
   "private": true
 }
