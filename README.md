@@ -30,3 +30,9 @@ Codes are public, copyable practice configurations. They do not authenticate the
 ## Devnet checks
 
 `python devnet/check_feed.py` reads two SOL/USD samples on each of the EU and Asia MagicBlock devnet endpoints. It checks owner, account identity, layout, quote validity, advancing timestamps and a five-second local age bound. This diagnostic needs an accurate local clock. The five-second limit is a test setting, not a settlement policy. It never signs or sends transactions. See [MagicBlock's oracle guide](https://docs.magicblock.gg/pages/tools/oracle/introduction).
+
+## Recorded devnet duels
+
+Open **MagicBlock devnet · Inspect recorded duels** below the arena and move the checkpoint slider. The capture tool samples five MagicBlock USD accounts and evaluates two signed strategies off-chain. These records are separate from practice mode. The local Solana VM checks signatures only.
+
+See [the experiment guide](devnet/README.md) for reproduction and trust limits. Run `npm ci`, `npm test`, then `python devnet/crosscheck.py devnet/evidence/*.json`. To inspect archived signatures install solders 0.29.0 and run `python devnet/svm.py devnet/evidence/*.json`. The two bundled samples cover one day. The cross-day devnet test is outstanding.

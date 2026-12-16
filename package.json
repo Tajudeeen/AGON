@@ -1,0 +1,25 @@
+{
+  "name": "agon",
+  "version": "1.0.0",
+  "description": "AGON offline challenge verification and read-only MagicBlock feed capture",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "capture": "node devnet/capture.cjs",
+    "verify": "node devnet/verify.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tajudeeen/AGON.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Tajudeeen/AGON/issues"
+  },
+  "homepage": "https://github.com/Tajudeeen/AGON#readme",
+  "dependencies": {
+    "@solana/web3.js": "^1.98.4"
+  },
+  "private": true
+}
