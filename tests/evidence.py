@@ -2,7 +2,8 @@ from pathlib import Path
 import os,json
 from playwright.sync_api import sync_playwright
 base=Path(__file__).resolve().parents[1]
-count=len(list((base/'devnet/evidence').glob('*.json')))
+paths=sorted((base/'devnet/evidence').glob('*.json'))+[base/'program/raw.json']
+count=len(paths)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME'))
     for width in [375,1280]:
@@ -12,7 +13,13 @@ with sync_playwright() as pw:
         assert page.locator('#rounds button').count()==count and count>=1
         for i in range(count):
             if i: page.locator('#rounds button').nth(i).click()
-            data=json.loads((base/f'devnet/evidence/{i+1:02d}.json').read_text())
+            data=json.loads(paths[i].read_text())
+            assert page.is_visible('#auditPanel') == (i==count-1)
+            if i==count-1:
+                assert '584 / 584' in page.inner_text('#auditCount')
+                page.click('#rounds button:first-child')
+                assert not page.is_visible('#auditPanel')
+                page.locator('#rounds button').nth(i).click()
             for j in range(7):
                 page.locator('#scrub').fill(str(j))
                 assert str(data['snapshots'][j]['slot']) in page.inner_text('#timecode')

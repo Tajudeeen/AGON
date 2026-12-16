@@ -39,12 +39,13 @@ def compute(prices, rules):
     raise ValueError('incomplete')
 
 
-for filename in sys.argv[1:]:
-    record = json.loads(Path(filename).read_text())
-    output = json.loads(subprocess.check_output(['node', str(Path(__file__).with_name('verify.cjs')), filename]))
-    prices = [[int(q['p']) for q in s['quotes']] for s in record['snapshots']]
-    for side, field in enumerate(['defender', 'challenger']):
-        rules = json.loads(record[field]['message'])['rules']
-        if compute(prices, rules) != output['sides'][side]:
-            raise ValueError('replay mismatch for '+field)
-    print(filename, 'both portfolios match', output['winner'], output['digest'])
+if __name__ == "__main__":
+    for filename in sys.argv[1:]:
+        record = json.loads(Path(filename).read_text())
+        output = json.loads(subprocess.check_output(['node', str(Path(__file__).with_name('verify.cjs')), filename]))
+        prices = [[int(q['p']) for q in s['quotes']] for s in record['snapshots']]
+        for side, field in enumerate(['defender', 'challenger']):
+            rules = json.loads(record[field]['message'])['rules']
+            if compute(prices, rules) != output['sides'][side]:
+                raise ValueError('replay mismatch for '+field)
+        print(filename, 'both portfolios match', output['winner'], output['digest'])

@@ -45,9 +45,9 @@ Run `python tests/return_replay.py` to test a draw, a decisive result, an altere
 
 ## Recorded devnet duels
 
-Open **MagicBlock devnet · Inspect recorded duels** below the arena and move the checkpoint slider. The capture tool samples five MagicBlock USD accounts and evaluates two signed strategies off-chain. These records are separate from practice mode. The local Solana VM checks signatures only.
+Open **MagicBlock devnet · Inspect recorded duels** below the arena and move the checkpoint slider. The capture tool samples five MagicBlock USD accounts and evaluates two signed strategies off-chain. These records are separate from practice mode. Duel 3 also shows the [local settlement check](program/README.md#verify-the-full-local-settlement). Its 35 raw feed readings were replayed in LiteSVM and the resulting account was compared against a separate JavaScript calculation.
 
-See [the experiment guide](devnet/README.md) for reproduction and trust limits. Run `npm ci`, `npm test`, then `python devnet/crosscheck.py devnet/evidence/*.json`. To inspect archived signatures install solders 0.29.0 and run `python devnet/svm.py devnet/evidence/*.json`. The two bundled samples cover one day. The cross-day devnet test is outstanding.
+See [the experiment guide](devnet/README.md) for reproduction and trust limits. Run `npm ci`, `npm test`, then `python devnet/crosscheck.py devnet/evidence/*.json`. To inspect archived signatures install solders 0.29.0 and run `python devnet/svm.py devnet/evidence/*.json`. The first two samples contain normalized quotes. The third uses raw account data from the same day. The cross-day devnet test is outstanding.
 
 ## Devnet signing package
 

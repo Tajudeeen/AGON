@@ -1,5 +1,5 @@
 """Run actual Solana transactions against the compiled AGON program in LiteSVM."""
-import json, struct, subprocess
+import json, struct, subprocess, sys
 from pathlib import Path
 from solders.litesvm import LiteSVM
 from solders.pubkey import Pubkey
@@ -117,7 +117,6 @@ print('void and retry checks passed. Peak successful transaction CU',max(costs))
 # Compare additional bounded rule lists across seeded synthetic paths with
 # the independent Python scorer. Prices deliberately vary in scale.
 import random
-import sys
 sys.path.insert(0,str(Path('../devnet').resolve()))
 from crosscheck import compute
 rng=random.Random(855)
@@ -150,14 +149,49 @@ if path.exists():
     record=json.loads(path.read_text())
     reference=json.loads(subprocess.check_output(['node','../devnet/verify.cjs',str(path)]))
     now(record['start'])
-    m=open_match(Keypair())
+    # Two challengers start together. One misses the middle checkpoint.
+    # Neither the strategy keypair nor the creator is available here.
+    player=Keypair()
+    m=open_match(player)
+    other=open_match(Keypair(), rules=(0, 6, 12))
+    assert m != other
+    opening=dict(program=str(pid), strategy=str(strategy), challenger=str(player.pubkey()),
+                 match=str(m), start=record['start'], rules=[[7,12,1],[21,8,1]])
+    del player
+    void_state=None
     for index,row in enumerate(record['snapshots']):
         now(row['now'])
         for key,account in zip(feeds,row['accounts'],strict=True):
             owner=Pubkey.from_string(account['owner'])
             raw=base64.b64decode(account['data'][0],validate=True)
             vm.set_account(key,Account(10_000_000,raw,owner,account['executable']))
+        before=vm.get_account(other).data
         tick(m,index)
+        assert vm.get_account(other).data==before
+        settled=vm.get_account(m).data
+        if index<3:
+            tick(other,index)
+            tick(other,index,13)
+        elif index==4:
+            tick(other,3)
+            void_state=vm.get_account(other).data
+            assert void_state[:3]==bytes([3,3,0])
+            tick(other,3,13)
+        if void_state:
+            assert vm.get_account(other).data==void_state
+        assert vm.get_account(m).data==settled
+        assert vm.get_account(strategy).data==original
+    tick(m,6,13)
+    assert vm.get_account(m).data==settled
+    print('overlapping challenges: one settled, one void at 45s, duplicate ticks rejected')
+    account=vm.get_account(m)
+    info=dict(address=str(m),owner=str(account.owner),executable=account.executable,
+              data=account.data.hex())
+    verified=json.loads(subprocess.check_output(
+        ['node','settlement.cjs',str(path)],
+        input=json.dumps(dict(info=info,opening=opening)).encode()))
+    assert verified['matchedBytes']==584
+    print('independent settlement verification',verified)
     decoded=json.loads(subprocess.check_output(['node','-e',"""
 const {result}=require('./client.cjs');
 const {PublicKey}=require('@solana/web3.js');
@@ -171,3 +205,8 @@ console.log(JSON.stringify(result({owner,data},owner),(_,v)=>typeof v==='bigint'
         assert actual['nanoUnits']==ref['final']
         assert actual['triggers']==[s['rule'] for s in ref['steps']]
     print('full oracle bytes, client decode and independent replay matched',decoded['winner'])
+
+    # Export only public identifiers and the finalized local account bytes.
+    if '--export' in sys.argv:
+        Path("local-match.json").write_text(json.dumps(
+            dict(opening=opening,info=info),indent=2)+"\n")

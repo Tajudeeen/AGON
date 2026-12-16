@@ -31,7 +31,7 @@ function authenticate(entry, target = null) {
   return rules;
 }
 const total = (a) => a.reduce((x, y) => x + y, 0n);
-function score(rules, prices) {
+function portfolio(rules, prices) {
   // billionths of one simulated unit. Round down marked values and put target dust in cash.
   let v = 1000000000000n,
     peak = v,
@@ -49,7 +49,10 @@ function score(rules, prices) {
     });
     v = total(pos);
     if (v > peak) peak = v;
-    if (i === 6) break;
+    if (i === 6) {
+      prev = q; // Final returns are stored even though there is no closing trade.
+      break;
+    }
     const high = (a) => a.indexOf(a.reduce((x, y) => (x > y ? x : y)));
     let h = high(q),
       l = high(q.map((x) => -x)),
@@ -75,7 +78,11 @@ function score(rules, prices) {
     steps.push({ checkpoint: i, rule, action, value: String(v) });
     prev = q;
   }
-  return { steps, final: String(v) };
+  return { steps, final: String(v), peak, positions: pos, previous: prev };
+}
+function score(rules, prices) {
+  const { steps, final } = portfolio(rules, prices);
+  return { steps, final };
 }
 function replay(record) {
   const { defender, challenger, snapshots, start } = record;
@@ -121,7 +128,7 @@ function replay(record) {
     winner: x === y ? "draw" : x > y ? "defender" : "challenger",
   };
 }
-module.exports = { authenticate, score, replay };
+module.exports = { authenticate, score, replay, portfolio };
 if (require.main === module)
   console.log(
     JSON.stringify(

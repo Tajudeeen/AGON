@@ -35,3 +35,19 @@ The first two archives retained normalized quotes only. Their local fixtures rec
 LiteSVM injects accounts into a single ledger. Real MagicBlock feeds live on an ER. Getting the match there, scheduling ticks, VRF selection, committing results back to Solana, and a real cross-day retry remain untested. No mint, transfer instructions, public rankings or financial settlement are implemented.
 
 The third replay in raw.json uses 35 complete account data buffers from MagicBlock Asia devnet, seven checkpoints at slots 1345066872–1345075853. The VM loads those bytes with the captured owners and executable flags. The client decodes all prices and compares them with the normalized tape. This is a local replay of a devnet observation, not an authenticated proof of historical prices. The recorded bytes contain no private keys.
+
+## Verify the full local settlement
+
+From the repository root, run the following after installing dependencies.
+
+```sh
+node program/settlement.cjs program/raw.json < program/local-match.json
+(cd program && python build.py && python test_vm.py)
+node devnet/embed.cjs
+```
+
+The first command compares a saved LiteSVM result with a reconstruction from the opening, signed capture rules and 35 raw oracle account samples. It checks the owner and match address against the opening, then compares all 584 bytes, including rule triggers, closing returns, positions, cash, peaks, timestamps and winner. The capture signatures cover the rules. The captured observations and local account identifiers are supplied evidence. A successful comparison cannot authenticate historical RPC responses or prove a transaction landed on Solana.
+
+The VM test also starts two overlapping matches on the same immutable strategy after dropping the creator keys. It alternates their transactions, omits one 45-second checkpoint and submits the late tick at 60 seconds. Only that match goes void. Duplicate ticks fail and the other result remains unchanged. This exercises interleaved execution in one local VM. It does not measure validator concurrency or run a scheduler.
+
+To deliberately replace the example with a fresh run, execute `python test_vm.py --export` from this directory. The local public addresses change on each export. The file contains public identifiers and account bytes only. Rebuild the viewer with `node devnet/embed.cjs` from the root. The viewer displays a build-time comparison, with no RPC requests.
