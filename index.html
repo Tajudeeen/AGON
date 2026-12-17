@@ -1048,6 +1048,87 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       const pid='Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV';
       const digest='d5a7941a50bd43278165bd8f949b9fa57436f916a73761a41f31ef9a2f739fa3';
       const crests=['Wolf','Viper','Owl','Stag'];
+      // BEGIN AGON RPC
+      function devnetTransport(notify,request=fetch,wait=ms=>new Promise(ok=>setTimeout(ok,ms)),now=Date.now){
+        const genesis='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+        const routes=['https://api.devnet.solana.com','https://solana-devnet.gateway.tatum.io']
+          .map(url=>({url,ready:0,verified:0}));
+        const cache=new Map();
+        let current=0,queue=Promise.resolve();
+        function response(id,result){
+          return new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'Content-Type':'application/json'}});
+        }
+        async function post(route,body){
+          const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),8500);
+          try{
+            const r=await request(route.url,{method:'POST',credentials:'omit',redirect:'error',
+              headers:{'Content-Type':'application/json'},signal:abort.signal,body:JSON.stringify(body)});
+            const json=await r.json().catch(()=>null);
+            const code=Number(json?.error?.code);
+            if(r.status===429||code===429||/rate limit|too many requests/i.test(json?.error?.message||'')){
+              const value=r.headers.get('Retry-After');
+              const delay=value&&(/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-now());
+              route.ready=now()+Math.max(5000,delay||0);
+              throw Error('rate limit');
+            }
+            if(!r.ok||!json||json.id!==body.id||json.jsonrpc!=='2.0'||
+                (!('result' in json)&&!json.error)||[-32005,-32004,-32601].includes(code)||
+                /paid plan|unavailable|not supported/i.test(json.error?.message||''))throw Error('provider unavailable');
+            return json;
+          }finally{clearTimeout(timer)}
+        }
+        async function perform(body){
+          const write=body.method==='sendTransaction',started=now();
+          let reason='unavailable';
+          for(let n=0;n<5;n++){
+            if(routes[current].ready>now())current=routes[0].ready<=routes[1].ready?0:1;
+            const route=routes[current],delay=Math.max(0,route.ready-now());
+            if(now()-started+delay>20000||!Number.isFinite(delay))break;
+            if(n||delay)notify(delay?'Retrying devnet in '+Math.ceil(delay/1000)+'s…':'Checking the backup devnet connection…');
+            if(delay)await wait(delay);
+            let sending=false;
+            try{
+              if(route.verified<=now()){
+                const check=await post(route,{jsonrpc:'2.0',id:body.id,method:'getGenesisHash',params:[]});
+                if(check.result!==genesis){route.ready=Infinity;throw Error('network mismatch')}
+                route.verified=now()+60000;
+              }
+              if(body.method==='getGenesisHash')return response(body.id,genesis);
+              const key=body.method+JSON.stringify(body.params);
+              const saved=cache.get(key);
+              if(saved&&saved.until>now())return response(body.id,saved.value);
+              sending=write;
+              const json=await post(route,body);
+              if(!json.error){
+                const ttl=body.method==='getMinimumBalanceForRentExemption'?60000:
+                  body.method==='getProgramAccounts'?8000:0;
+                if(ttl)cache.set(key,{value:json.result,until:now()+ttl});
+              }
+              return new Response(JSON.stringify(json),{headers:{'Content-Type':'application/json'}});
+            }catch(e){
+              reason=e.message;
+              route.ready=Math.max(route.ready,now()+Math.min(8000,750*2**n));
+              current=1-current;
+              if(sending)throw Error('Submission uncertain. Check the saved transaction before signing again.');
+            }
+          }
+          const seconds=Math.ceil((Math.min(...routes.map(r=>r.ready))-now())/1000);
+          if(!Number.isFinite(seconds))throw Error('Devnet identity check failed. No transaction sent.');
+          throw Error('Both devnet connections are '+(reason==='rate limit'?'rate limited':'unavailable')+
+            '. Retry in '+Math.max(1,seconds)+'s. Practice still works.');
+        }
+        const transport=(_,options)=>{
+          const body=JSON.parse(options.body);
+          const work=queue.then(()=>perform(body));
+          queue=work.catch(()=>{});
+          return work;
+        };
+        transport.clear=()=>cache.clear();
+        return transport;
+      }
+      // END AGON RPC
+      const transport=devnetTransport(message=>status.textContent=message);
+      let connection;
       let sdk,active=false;
       async function connect(){
         if(!sdk)sdk=new Promise((resolve,reject)=>{
@@ -1060,7 +1141,8 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           document.head.append(s);
         });
         const w=await sdk,program=new w.PublicKey(pid);
-        const rpc=new w.Connection('https://api.devnet.solana.com',{commitment:'finalized',disableRetryOnRateLimit:true});
+        const rpc=connection??=new w.Connection('https://api.devnet.solana.com',
+          {commitment:'finalized',fetch:transport,disableRetryOnRateLimit:true});
         const loader=new w.PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
         const [address]=w.PublicKey.findProgramAddressSync([program.toBytes()],loader);
         if(await rpc.getGenesisHash()!=='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG')throw Error('Unexpected network.');
@@ -1089,42 +1171,133 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         active=true;review.replaceChildren();
         status.textContent='Verifying finalized devnet program…';
         try{await task(await connect())}
-        catch(e){status.textContent=/429|rate limit/i.test(e.message)?'Devnet is busy. Retry in a minute.':e.message}
+        catch(e){status.textContent=e.message+(pending?' Use Check publication to resume.':'')}
         finally{active=false}
       }
-      el('findTitles').onclick=()=>{
+      let directUntil=0;
+      async function directory(){
+        // A public snapshot is for browsing only. Never use it to authorize a write.
+        if(Date.now()>=directUntil){
+          const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),12000);
+          try{
+            const r=await fetch('https://agon-gallery.onrender.com/gallery',{
+              credentials:'omit',redirect:'error',signal:abort.signal,cache:'no-store'});
+            if(!r.ok)throw Error('relay unavailable');
+            const {digest:version,asOf,rows,slot}=await r.json();
+            if(version!==digest||!Number.isSafeInteger(slot)||!Number.isSafeInteger(asOf)||
+              Math.abs(Date.now()-asOf)>120000||!Array.isArray(rows)||rows.length>40)throw Error('snapshot');
+            const parse=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+            return {slot,cached:true,records:rows.map(([a,b,s,t])=>[a,b,parse(s),parse(t)])};
+          }catch{status.textContent='Checking the gallery directly on devnet…'}
+          finally{clearTimeout(timer)}
+        }
+        const {rpc,w,program}=await connect();
+        const rows=await rpc.getProgramAccounts(program,{filters:[{dataSize:72},{memcmp:{offset:0,bytes:'3'}}]});
+        const keys=rows.slice(0,40).flatMap(x=>[x.pubkey,new w.PublicKey(x.account.data.subarray(40))]);
+        if(!keys.length)return {records:[]};
+        const {value,context}=await rpc.getMultipleAccountsInfoAndContext(keys,'finalized');
+        const records=[];
+        for(let i=0;i<keys.length;i+=2){
+          const s=value[i],t=value[i+1];
+          if(!s||!t||s.executable||t.executable||!s.owner.equals(program)||!t.owner.equals(program))continue;
+          records.push([String(keys[i]),String(keys[i+1]),s.data,t.data]);
+        }
+        return {records,slot:context.slot};
+      }
+      el('findTitles').onclick=async()=>{
         if(active)return;
-        list.replaceChildren();
-        run(async({w,program,rpc})=>{
-          const rows=await rpc.getProgramAccounts(program,{filters:[{dataSize:72},{memcmp:{offset:0,bytes:'3'}}]});
-          const keys=rows.slice(0,40).flatMap(x=>[x.pubkey,new w.PublicKey(x.account.data.subarray(40))]);
-          if(!keys.length){status.textContent='No finalized titles yet. Review your rules to publish the first.';return}
-          const {value,context}=await rpc.getMultipleAccountsInfoAndContext(keys,'finalized');
+        active=true;
+        status.textContent='Reading the latest gallery…';
+        try{
+          const {records,slot,cached}=await directory();
           const cards=document.createDocumentFragment();
-          for(let i=0;i<keys.length;i+=2){
-            const s=value[i],t=value[i+1],strategy=keys[i],title=keys[i+1];
-            if(!s||!t||s.executable||t.executable||!s.owner.equals(program)||!t.owner.equals(program)||
-              s.data.length!==72||t.data.length!==80||s.data[0]!==2||t.data[0]!==1||!crests[t.data[1]]||
-              !s.data.subarray(40).equals(title.toBuffer())||!t.data.subarray(8,40).equals(strategy.toBuffer()))continue;
-            const rules=[...s.data.subarray(1,4)];
+          for(const [strategy,title,s,t] of records){
+            if(s.length!==72||t.length!==80||s[0]!==2||t[0]!==1||!crests[t[1]]||
+                base58(s.subarray(40))!==title||base58(t.subarray(8,40))!==strategy)continue;
+            const rules=[...s.subarray(1,4)];
             if(!validRules(rules))continue;
-            const creator=new w.PublicKey(s.data.subarray(8,40)),holder=new w.PublicKey(t.data.subarray(40,72));
+            const creator=base58(s.subarray(8,40)),holder=base58(t.subarray(40,72));
             const card=node('section',''),play=node('button','Practice against these rules');
             card.style.cssText='padding:16px 0;border-top:1px solid #ffffff24;overflow-wrap:anywhere';
             play.onclick=()=>{
               rivals[3]=['Echo',rules.slice()];enemy=3;setup();
               el('heading').scrollIntoView({block:'start'});
             };
-            card.append(explorer('address',strategy,crests[t.data[1]]+' · '+encodeRules(rules)+' ↗'),
+            card.append(explorer('address',strategy,crests[t[1]]+' · '+encodeRules(rules)+' ↗'),
               node('p',describe(rules)),node('small','Creator '+creator),node('br',''),
               node('small','Holder '+holder),node('br',''),explorer('address',title,'Inspect title ↗'),node('p',''),play);
             cards.append(card);
           }
           list.replaceChildren(cards);
-          status.textContent=list.childElementCount+' verified pairs at slot '+context.slot+'. Showing up to 40. Practice uses recorded prices.';
-        });
+          const source=cached?'Gallery snapshot':'Direct devnet read';
+          status.textContent=source+(slot?' · slot '+slot:'')+(list.childElementCount?
+            ' · '+list.childElementCount+' titles shown (up to 40). Practice uses recorded prices.':
+            ' · No finalized titles yet. Review your rules to publish the first.');
+        }catch(e){
+          status.textContent=e.message+(list.childElementCount?' Showing the previous snapshot.':'');
+        }finally{active=false}
       };
-      el('issueTitle').onclick=()=>run(async({rpc})=>{
+      const pendingKey='agon:v9:pending-title';
+      let pending=null;
+      function base58(bytes){
+        const alphabet='123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+        let n=bytes.reduce((a,v)=>a*256n+BigInt(v),0n),out='';
+        for(;n;n/=58n)out=alphabet[Number(n%58n)]+out;
+        for(const b of bytes){if(b)break;out='1'+out}
+        return out;
+      }
+      function remember(record){
+        pending=record;
+        try{
+          if(record)localStorage.setItem(pendingKey,JSON.stringify(record));
+          else localStorage.removeItem(pendingKey);
+        }catch{}
+        el('issueTitle').textContent=pending?'Check publication':'Review my rules';
+      }
+      try{
+        const saved=JSON.parse(localStorage.getItem(pendingKey));
+        if(saved&&/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(saved.sig)&&decodeRules(saved.code)&&
+          Number.isSafeInteger(saved.expiry)){
+          remember(saved);
+          status.textContent='A publication needs checking. No new signature required.';
+        }
+      }catch{}
+      async function recover({w,rpc,program},attempts=1){
+        const {sig,keys,owner,code,expiry}=pending;
+        const [address,title]=keys.map(x=>new w.PublicKey(x)),payer=new w.PublicKey(owner);
+        review.replaceChildren(explorer('tx',sig,'Check transaction ↗'));
+        status.textContent='Checking your signed publication…';
+        for(let i=0;i<attempts;i++){
+          if(i)await new Promise(ok=>setTimeout(ok,Math.min(2000*i,5000)));
+          const found=(await rpc.getSignatureStatuses([sig],{searchTransactionHistory:true})).value[0];
+          if(found?.confirmationStatus==='finalized'){
+            if(found.err){remember(null);throw Error('Publication failed on devnet. Inspect the receipt.')}
+            break;
+          }
+          if(i+1<attempts)continue;
+          if(found||await rpc.getBlockHeight('finalized')<=expiry){
+            status.textContent='Still waiting. Use Check publication to resume without signing again.';return;
+          }
+          const [a,b]=await rpc.getMultipleAccountsInfo([address,title],'finalized');
+          if(!a&&!b){
+            remember(null);
+            throw Error('The transaction expired. Neither account was found. Check the receipt before trying again.');
+          }
+        }
+        const [s,t]=await rpc.getMultipleAccountsInfo([address,title],'finalized');
+        if(!s?.owner.equals(program)||!t?.owner.equals(program)||s.executable||t.executable||
+          s.data.length!==72||t.data.length!==80||s.data[0]!==2||t.data[0]!==1||
+          !s.data.subarray(40).equals(title.toBuffer())||!t.data.subarray(8,40).equals(address.toBuffer())||
+          !s.data.subarray(8,40).equals(payer.toBuffer())||!t.data.subarray(40,72).equals(payer.toBuffer())||
+          code!==encodeRules([...s.data.subarray(1,4)]))
+          throw Error('Finalized accounts have not verified. Check publication again.');
+        remember(null);
+        transport.clear();
+        directUntil=Date.now()+20000;
+        status.textContent='Strategy and title verified. Browse to see your rules.';
+      }
+      el('issueTitle').onclick=()=>run(async({w,rpc,program})=>{
+        if(pending)return recover({w,rpc,program});
         const rules=mine.slice(),code=encodeRules(rules);
         const rents=await Promise.all([72,80].map(n=>rpc.getMinimumBalanceForRentExemption(n)));
         const total=rents[0]+rents[1];
@@ -1150,19 +1323,20 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           const signed=w.Transaction.from((await wallet.signTransaction(tx)).serialize());
           if(!signed.serializeMessage().equals(expected)||!signed.verifySignatures()||String(wallet.publicKey)!==String(payer))
             throw Error('Wallet or transaction changed. Nothing was sent.');
-          const sig=await rpc.sendRawTransaction(signed.serialize(),{preflightCommitment:'confirmed',maxRetries:3});
-          const address=pair[0].publicKey;
+          const sig=base58(signed.signature);
+          remember({sig,keys:pair.map(k=>String(k.publicKey)),owner:String(payer),code,expiry:latest.lastValidBlockHeight});
           review.append(explorer('tx',sig,'Check transaction ↗'));
-          status.textContent='Waiting for finalization. Check the receipt before retrying.';
-          const result=await rpc.confirmTransaction({...latest,signature:sig},'finalized');
-          if(result.value.err)throw Error('Publication failed. Inspect the receipt.');
-          const [s,t]=await rpc.getMultipleAccountsInfo(pair.map(k=>k.publicKey));
-          if(!s?.owner.equals(program)||!t?.owner.equals(program)||s.data.length!==72||t.data.length!==80||
-            s.data[0]!==2||t.data[0]!==1||!s.data.subarray(40).equals(pair[1].publicKey.toBuffer())||
-            !t.data.subarray(8,40).equals(address.toBuffer())||!s.data.subarray(8,40).equals(payer.toBuffer())||
-            !t.data.subarray(40,72).equals(payer.toBuffer())||code!==encodeRules([...s.data.subarray(1,4)]))
-            throw Error('Finalized account check failed. Inspect the receipt.');
-          status.textContent='Strategy and title verified. Browse to see your rules.';
+          try{
+            const returned=await rpc.sendRawTransaction(signed.serialize(),{preflightCommitment:'confirmed',maxRetries:3});
+            if(returned!==sig)throw Error('Unexpected signature');
+          }catch(e){
+            if(e instanceof w.SendTransactionError && /simulation failed/i.test(e.message)){
+              remember(null);review.replaceChildren();
+              throw Error('Devnet rejected the simulation before broadcast. '+e.message.split('Logs:')[0].slice(0,200));
+            }
+            status.textContent='Checking whether the signed transaction reached devnet…';
+          }
+          await recover({w,rpc,program},6);
         });
       });
     })();

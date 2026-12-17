@@ -88,3 +88,9 @@ Run `node devnet/duel_probe.cjs` for a command-line check or `python tests/devne
 Use **Strategy gallery** to browse public strategies or review three rules for publication. The gallery checks the finalized program binary before wallet access. Publishing creates one strategy and one title with devnet SOL. A loaded strategy plays in recorded practice mode. Live challenges and title transfers are not enabled in this interface.
 
 The [release checklist](docs/V9-RELEASE.md) separates the local tests, hosted mobile upgrade and evidence still required from devnet. The browser loads the pinned Solana library only when opening the gallery and verifies its integrity.
+
+### Devnet availability
+
+The [read-only gallery](https://agon-gallery.onrender.com/gallery) verifies the program and paired accounts at finalized commitment. It combines concurrent reads, refreshes on demand after 15 seconds, and stops serving snapshots older than two minutes. The free Render service may take time to wake. If unavailable, the browser queries devnet directly. The relay accepts no transactions or RPC arguments. Its optional server-only AGON_DEVNET_RPC setting can point to a dedicated Solana devnet endpoint. The default is public Solana devnet.
+
+Wallet actions verify V9 independently. Browser requests use Solana and Tatum with per-route genesis checks, cooldowns and bounded read retries. Some public providers restrict account enumeration. Only rent quotes and listing reads are cached. A pending publication stores public receipt identifiers and expiry in local storage, never signed bytes or keys. Use Check publication on the same browser to verify the original signature and account pair without signing again. If storage is unavailable, keep the tab open and save the Explorer link.

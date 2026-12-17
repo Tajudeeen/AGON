@@ -18,7 +18,7 @@ with sync_playwright() as pw:
       const [address]=w.PublicKey.findProgramAddressSync([pid.toBytes()],loader);
       const program=B.alloc(36),data=B.alloc(45+40928);
       program[0]=2;program.set(address.toBytes(),4);data[0]=3;data.set(B.from(payload,'hex'),45);
-      window.approvals=0;
+      window.approvals=0;window.sends=0;window.checks=0;
       window.phantom={solana:{publicKey:k.publicKey,connect:async()=>({publicKey:k.publicKey}),
         signTransaction:async tx=>{approvals++;tx.partialSign(k);return tx}}};
       let strategy,pair;
@@ -34,9 +34,12 @@ with sync_playwright() as pw:
           const [a,b,c]=ix.keys.map(x=>x.pubkey),s=B.alloc(72),t=B.alloc(80);
           s.set([2,...ix.data.slice(1)]);s.set(c.toBytes(),8);s.set(b.toBytes(),40);
           t[0]=1;t.set(a.toBytes(),8);t.set(c.toBytes(),40);
-          strategy=a;pair=[s,t].map(data=>({data,owner:pid,executable:false}));return 'test';
+          strategy=a;pair=[s,t].map(data=>({data,owner:pid,executable:false}));sends++;throw Error('dropped acknowledgement');
         },
-        confirmTransaction:async()=>({value:{err:null}}),
+        getSignatureStatuses:async()=>{
+          if(!checks++)throw Error('offline');
+          return {value:[{confirmationStatus:'finalized',err:null}]};
+        },
         getProgramAccounts:async()=>[{account:pair[0],pubkey:strategy}],
         getMultipleAccountsInfoAndContext:async()=>({context:{slot:10},value:pair})
       };
@@ -52,6 +55,10 @@ with sync_playwright() as pw:
     p.evaluate("()=>document.querySelector('#issueTitle').onclick()")
     p.evaluate("()=>document.querySelector('#galleryReview button').onclick()")
     print(p.inner_text('#galleryStatus'))
+    assert p.inner_text('#issueTitle')=='Check publication'
+    assert p.evaluate("!!localStorage.getItem('agon:v9:pending-title')")
+    p.evaluate("()=>document.querySelector('#issueTitle').onclick()")
+    assert p.evaluate("sends===1&&approvals===1&&!localStorage.getItem('agon:v9:pending-title')")
     assert 'title verified' in p.inner_text('#galleryStatus')
     p.evaluate("()=>document.querySelector('#findTitles').click()")
     p.wait_for_selector('#galleryList button',timeout=3500)
