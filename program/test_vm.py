@@ -12,7 +12,8 @@ from solders.system_program import create_account, CreateAccountParams
 
 vm = LiteSVM()
 pid = Pubkey.new_unique()
-vm.add_program_from_file(pid, 'agon.so')
+pulse_mode = '--pulse' in sys.argv
+vm.add_program_from_file(pid, 'agon_pulse.so' if pulse_mode else 'agon.so')
 payer = Keypair()
 vm.airdrop(payer.pubkey(), 1_000_000_000)
 feeds = list(map(Pubkey.from_string,json.loads(Path('feeds.json').read_text())))
@@ -74,6 +75,11 @@ assert original[:4]==bytes([1,7,12,1])
 now(1797424000)
 open_match(creator,12)
 del creator,store
+
+if pulse_mode:
+    from pulse_vm import exercise
+    exercise(vm, pid, strategy, feeds, open_match, send, now)
+    sys.exit(0)
 
 for index in [1,2]:
     path=Path(f'../devnet/evidence/0{index}.json')

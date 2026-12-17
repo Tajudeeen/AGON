@@ -90,3 +90,27 @@ A future program needs a persistent request account, signed opening, real VRF in
 - [MagicBlock VRF quickstart](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/quickstart)
 - [Callback validation](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/best-practices)
 - [Feed IDs and exponents](https://github.com/magicblock-labs/real-time-pricing-oracle/blob/main/pyth_lazer_list.json)
+
+## Recurring checkpoint experiment
+
+Build this variant separately in the program directory after installing the dependencies above.
+
+```sh
+python build.py --pulse
+python test_vm.py --pulse
+```
+
+The build writes `agon_pulse.so`. The desktop and mobile packers continue to read `agon.so`. Do not use the experimental binary in a v1 package.
+
+The test submits the same two instruction bytes `[3, 1]` every time. The program reads the next checkpoint from match state, ignores early calls and finished matches, and refuses the indexed v1 instruction. A disposable payer signs each local transaction. The clock and the five feed accounts determine the outcome. The caller cannot specify a price.
+
+A quote must carry the scheduled Unix second. Delivery can be up to five seconds late while the same sample is available. A later timestamp fails, even if the price is unchanged. The next valid tick after the grace period marks the match void. The independent verifier takes a trusted mode argument. Pass `pulse` after the capture filename when checking this variant. Without that argument the verifier uses v1 timing.
+
+| LiteSVM scenario | Observed behavior |
+| --- | --- |
+| Both recorded windows, first five feeds | Seven checkpoints each. Duplicate calls left state unchanged. The signed raw capture matched all 584 bytes. |
+| Miss at 30 seconds, quote still present | Applied once at 31 seconds. Settled at 90 seconds. |
+| Outage from 45 through 50 seconds | Void at 51 seconds. |
+| One feed replaces the 30-second quote | Rejected five retries. Void at 36 seconds. |
+
+The cadence test assumes 96 one-second opportunities and holds recorded prices between observations. The example slot rate and fee ceiling are test inputs. The planner bounds the requested iterations and estimated cost locally. It does not reserve funds or enforce a budget on-chain. The VM harness advances time and submits transactions. There is no Hydra registration, caller authentication, delegation or network execution. A live test must measure how often the required five quotes coexist. Multiple updates can share a Unix second, so a timestamp alone does not identify a unique update within that second.

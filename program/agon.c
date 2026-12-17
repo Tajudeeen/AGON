@@ -94,10 +94,21 @@ u64 entrypoint(u8 *input){
         return 0;
     }
     // Tick [match, clock, BTC, ETH, SOL, XRP, DOGE].
+#ifdef AGON_PULSE
+    // Local recurring instruction. Never accept the indexed v1 path in this build.
+    CHECK(len==2&&ix[0]==3&&ix[1]==1,13);
+    if(m->state==2||m->state==3)return 0;
+    CHECK(m->state==1&&m->next<=6,13);
+#else
     CHECK(len==2&&ix[0]==2&&m->state==1&&ix[1]==m->next&&m->next<=6,13);
+#endif
     int t=m->next;
     u64 due=m->start+t*15;
+#ifdef AGON_PULSE
+    if(now<due)return 0;
+#else
     CHECK(now>=due,14);
+#endif
     if(now>due+5){m->state=3;return 0;}
     CHECK(feed0(a[2]->key)&&feed1(a[3]->key)&&feed2(a[4]->key)&&feed3(a[5]->key)&&feed4(a[6]->key),15);
     i64 q[5],sum=0;int hi=0,lo=0,old=0;
@@ -108,6 +119,11 @@ u64 entrypoint(u8 *input){
         u64 p=word(f->data+73),ts=word(f->data+93);
         CHECK(p&&p<=10000000000000000ULL&&word(f->data+81)<=p/100,18);
         CHECK(ts<=now&&now-ts<=5&&ts>m->last_ts[j],19);
+#ifdef AGON_PULSE
+        // Grace allows delivery delay, never a quote from a different second.
+        // An error rolls back all earlier feed writes in this transaction.
+        CHECK(ts==due,22);
+#endif
         m->prices[t][j]=p;m->last_ts[j]=ts;
         if(!t)continue;
         u64 before=m->prices[t-1][j];

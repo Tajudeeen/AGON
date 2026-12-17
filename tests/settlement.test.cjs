@@ -48,3 +48,15 @@ test("reject altered normalized quotes, missing raw bytes and substituted feeds"
   assert.throws(()=>check(row=>row.accounts.pop()),/missing oracle bytes/);
   assert.throws(()=>check(row=>row.accounts.reverse()),/feed ID/);
 });
+
+test("pulse verification rejects a one-second timestamp change even if balances match",()=>{
+  const changed=structuredClone(record);
+  const row=changed.snapshots[2];
+  const raw=Buffer.from(row.accounts[4].data[0],"base64");
+  row.quotes[4].ts--;
+  raw.writeBigInt64LE(BigInt(row.quotes[4].ts),93);
+  row.accounts[4].data[0]=raw.toString("base64");
+  assert.equal(verifySettlement(info,opening,changed,"indexed").matchedBytes,584);
+  assert.throws(()=>verifySettlement(info,opening,changed,"pulse"),/wrong checkpoint second/);
+  assert.throws(()=>verifySettlement(info,opening,changed,"unknown"),/unknown checkpoint mode/);
+});

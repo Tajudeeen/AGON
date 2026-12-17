@@ -7,7 +7,8 @@ const { portfolio, replay } = require("../devnet/verify.cjs");
 const { result } = require("./client.cjs");
 const pinned = require("./feeds.json");
 
-function expectedAccount(record, opening) {
+function expectedAccount(record, opening, mode = "indexed") {
+  assert(["indexed", "pulse"].includes(mode), "unknown checkpoint mode");
   const audit = replay(record); // signatures, target, clock, order and quote age
   assert.deepEqual(addresses.map(k => k.toBase58()), pinned, "basket mismatch");
   assert.equal(record.start, opening.start, "start mismatch");
@@ -20,6 +21,8 @@ function expectedAccount(record, opening) {
     prices.push(row.accounts.map((account, j) => {
       const quote = decode(account, j, row.now);
       assert.deepEqual(quote, row.quotes[j], "oracle bytes disagree with quote");
+      if (mode === "pulse")
+        assert.equal(quote.ts, opening.start + 15*i, "wrong checkpoint second");
       const p = BigInt(quote.p);
       assert(p <= 10n ** 16n, "price exceeds program limit");
       if (i) {
@@ -54,12 +57,12 @@ function expectedAccount(record, opening) {
   return {expected, audit};
 }
 
-function verifySettlement(info, opening, record) {
+function verifySettlement(info, opening, record, mode = "indexed") {
   const program = new PublicKey(opening.program);
   assert.equal(info.executable, false, "executable match");
   assert(new PublicKey(info.address).equals(new PublicKey(opening.match)), "wrong match");
   const decoded = result({...info, owner:new PublicKey(info.owner)}, program);
-  const {expected, audit} = expectedAccount(record, opening);
+  const {expected, audit} = expectedAccount(record, opening, mode);
   const mismatch = expected.findIndex((byte,i) => info.data[i] !== byte);
   assert.equal(mismatch, -1, "settlement mismatch at byte " + mismatch);
   return { winner:decoded.winner, balances:decoded.sides.map(s => String(s.nanoUnits)),
@@ -73,5 +76,6 @@ if (require.main === module) {
   const record = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   assert(/^[a-f0-9]{1168}$/.test(info.data), "expected 584 hex-encoded bytes");
   info.data = Buffer.from(info.data, "hex");
-  console.log(JSON.stringify(verifySettlement(info, opening, record)));
+  const mode = process.argv[3] ?? "indexed";
+  console.log(JSON.stringify(verifySettlement(info, opening, record, mode)));
 }
