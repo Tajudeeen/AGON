@@ -27,6 +27,27 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         page.evaluate("""async()=>{await prepare({connect:async()=>{},
             publicKey:solanaWeb3.Keypair.generate().publicKey,signTransaction(){throw Error("unexpected")}})
             .then(()=>{throw Error("wrong wallet accepted")},e=>{if(!e.message.includes("required wallet"))throw e})}""")
+        assert page.evaluate("""async()=>{
+            const w=solanaWeb3, k=w.Keypair.generate(), hash=w.Keypair.generate().publicKey.toBase58();
+            const bytes=new Uint8Array(await (await fetch('agon.so')).arrayBuffer());
+            const cfg=await plan(k.publicKey,bytes,AGON.sha,{buffer:100,program:100});
+            const txs=[cfg.init,...cfg.writes.map(w=>w.tx),cfg.finish];
+            for(const tx of txs){
+              const r=approval(tx,k.publicKey,hash), message=Uint8Array.from(r.serializeMessage());
+              const signed=w.Transaction.from(r.serialize({requireAllSignatures:false}));
+              signed.sign(k);
+              verifiedPacket(message,signed);
+              signed.signature[0]^=1;
+              try{verifiedPacket(message,signed);throw Error('accepted invalid signature')}
+              catch(e){if(!e.message.includes('verification'))throw e}
+              r.recentBlockhash=k.publicKey.toBase58();
+              r.sign(k);
+              try{verifiedPacket(message,r);throw Error('accepted change')}
+              catch(e){if(!e.message.includes('changed'))throw e}
+              if(!equal(approval(tx,k.publicKey,hash).serializeMessage(),message))throw Error('plan mutated');
+            }
+            return txs.length;
+        }""")==14
         browser.close()
     finally:
         server.shutdown()

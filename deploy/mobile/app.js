@@ -1,7 +1,7 @@
 'use strict';
 const ui=id=>document.getElementById(id);
 const {Connection,PublicKey}=solanaWeb3;
-const {loader,plan}=agonLoader(solanaWeb3);
+const {loader,plan,approval,verifiedPacket}=agonLoader(solanaWeb3);
 const devnet='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const routes=['https://solana-devnet.gateway.tatum.io',...(AGON.relay?[location.origin+'/rpc']:[]),'https://api.devnet.solana.com'].map(url=>({url,ready:0,verified:false}));
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -140,7 +140,7 @@ async function prepare(wallet){
  const estimate=data+program+count*5000-(state.buffer?.lamports||0);
  ui('estimate').textContent=fmt(estimate)+' remaining · '+count+' transactions · Balance '+fmt(balance);
  requireOK(balance>=estimate,'Insufficient devnet SOL.');
- ui('mode').hidden=current!==routes.length-1||!provider.signAllTransactions;
+ ui('mode').hidden=!provider.signAllTransactions;
  ui('go').hidden=false;
  statusText('Wallet and program matched. Review the requests in Phantom. Keep this page open.');
 }
@@ -148,19 +148,14 @@ async function submit(txs,label){
  await check();
  await reserve(1+txs.length*2);
  const fresh=await rpc.getLatestBlockhash();
- for(const tx of txs){tx.recentBlockhash=fresh.blockhash;tx.feePayer=payer}
- const messages=txs.map(t=>Uint8Array.from(t.serializeMessage()));
+ const requests=txs.map(tx=>approval(tx,payer,fresh.blockhash));
+ const messages=requests.map(t=>Uint8Array.from(t.serializeMessage()));
  statusText(label+' · Review in your wallet.');
- const signed=txs.length>1&&provider.signAllTransactions?
-  await provider.signAllTransactions(txs):[await provider.signTransaction(txs[0])];
+ const signed=requests.length>1?
+  await provider.signAllTransactions(requests):[await provider.signTransaction(requests[0])];
  requireOK(signed.length===txs.length,'Incomplete signatures.');
- const packets=signed.map((tx,i)=>{
- requireOK(equal(messages[i],tx.serializeMessage())&&tx.verifySignatures(),'Invalid signature or changed message.');
- return tx.serialize()
- });
- for(let i=0;i<signed.length;i++){
-  const tx=signed[i];
-  requireOK(equal(messages[i],tx.serializeMessage())&&tx.verifySignatures(),'Unexpected wallet message or invalid signature.');
+ const packets=messages.map((message,i)=>verifiedPacket(message,signed[i]));
+ for(let i=0;i<packets.length;i++){
   statusText(label+' · Confirming '+(i+1)+' of '+signed.length);
   if(txs[i]===config.finish){
     const state=await inspect();
@@ -186,15 +181,10 @@ async function deploy(){
    try{await check()}catch(e){current=0;await check()}
  }
  let s=await inspect();if(s.done)return;
- if(current===routes.length-1&&provider.signAllTransactions&&!ui('small').checked){
-   await submit([...(s.buffer?[]:[config.init]),...s.missing.map(w=>w.tx),config.finish],'Deploy AGON');
-   requireOK((await inspect()).done,'Waiting for confirmation.');
-   return;
- }
  if(!s.buffer)await submit([config.init],'Create upload buffer');
  s=await inspect();
  requireOK(s.buffer,'Buffer not visible yet. Reconnect to retry.');
- const size=provider.signAllTransactions?2:1;
+ const size=provider.signAllTransactions&&!ui('small').checked?2:1;
  for(let i=0;i<s.missing.length;i+=size)
   await submit(s.missing.slice(i,i+size).map(w=>w.tx),'Write program bytes');
  s=await inspect();
@@ -212,7 +202,7 @@ function bind(id,action){
  };
 }
 function injected(){return window.phantom?.solana || (window.solana?.isPhantom?window.solana:null)}
-const base=location.origin+'/?v=6';
+const base=location.origin+'/?v=7';
 ui('open').href='https://phantom.com/ul/browse/'+encodeURIComponent(base)+'?ref='+encodeURIComponent(location.origin);
 function detect(){
  const present=!!injected();

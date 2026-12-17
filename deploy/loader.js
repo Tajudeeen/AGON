@@ -35,6 +35,29 @@ function agonLoader(web3) {
         account(SystemProgram.programId),authority],[...u32(2),...u64(bytes.length)]));
     return {program,buffer,data,init,writes,finish};
   }
-  return {loader,plan};
+  // Each approval gets a fresh copy. Never pass the resumable plan to a wallet.
+  function approval(tx,payer,blockhash) {
+    const budget=web3.ComputeBudgetProgram;
+    const request=new Transaction({feePayer:payer,recentBlockhash:blockhash}).add(
+      budget.setComputeUnitLimit({units:400000}),
+      budget.setComputeUnitPrice({microLamports:0}),
+      ...tx.instructions);
+    return Transaction.from(request.serialize({requireAllSignatures:false}));
+  }
+  function verifiedPacket(expected,signed) {
+    // Parse the wire bytes with our SDK instead of trusting wallet object methods.
+    const packet=Uint8Array.from(signed.serialize({requireAllSignatures:false,verifySignatures:false}));
+    if(packet.length>1232||packet[0]!==1||packet.length!==65+expected.length||
+       !expected.every((byte,i)=>packet[65+i]===byte))
+      throw Error('Wallet changed the transaction. Check wallet fee settings and use the default fee. This batch was stopped.');
+    const copy=Transaction.from(packet);
+    if(!copy.verifySignatures())
+      throw Error('Wallet signature failed verification. Unlock the required account and retry. This batch was stopped.');
+    const canonical=copy.serialize();
+    if(canonical.length!==packet.length||!canonical.every((byte,i)=>packet[i]===byte))
+      throw Error("Unexpected packet encoding. This batch was stopped.");
+    return packet;
+  }
+  return {loader,plan,approval,verifiedPacket};
 }
 if(typeof module!=='undefined')module.exports=agonLoader;
