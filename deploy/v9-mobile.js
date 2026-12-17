@@ -6,8 +6,7 @@ async function inspectUpgrade(){
    d.data.readUInt32LE(0)===3&&d.data[12]===1&&equal(d.data.slice(13,45),payer.toBytes()),
    'Unexpected program or upgrade authority.');
  const payload=d.data.slice(45),capacity=payload.length;
- const remaining=Math.ceil((programBytes.length-capacity)/10240);
- requireOK(capacity>=10208&&(capacity-10208)%10240===0&&remaining>=0,'Unexpected storage size.');
+ // A finalized upgrade can have exact executable length or zero padding.
  if(equal(payload.slice(0,programBytes.length),programBytes)&&!payload.slice(programBytes.length).some(Boolean)){
    requireOK(!b,'Unexpected upload buffer after upgrade.');
    ui('progress').value=ui('progress').max;
@@ -16,6 +15,8 @@ async function inspectUpgrade(){
    link('address',AGON.program);
    return {done:true};
  }
+ const remaining=Math.ceil((programBytes.length-capacity)/10240);
+ requireOK(capacity>=10208&&(capacity-10208)%10240===0&&remaining>=0,'Unexpected storage size.');
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',payload.slice(0,10208))),
    x=>x.toString(16).padStart(2,'0')).join('');
  requireOK(sha===config.v8&&!payload.slice(10208).some(Boolean),'Expected the verified V8 executable.');

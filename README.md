@@ -10,7 +10,7 @@ Open [index.html](index.html) locally or serve the project with `python -m http.
 
 ## Solana program
 
-[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. The fixed-basket build is deployed on devnet. Live delegation, VRF and scheduled execution remain open.
+[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. V9 is deployed on devnet at slot 534089214. Live delegation, VRF and scheduled execution remain open.
 
 ## What works
 
@@ -82,3 +82,9 @@ Run `python program/test_integration.py` after installing [the program dependenc
 Run `node devnet/preview.cjs` and visit http://127.0.0.1:8744. Choose **Test these rules on Solana devnet** below the rule editor. The local server submits an unsigned simulation of publication, temporary challenger funding and match opening. It checks the returned account owners, links, rules and initial state. The deployment wallet is a public fee-payer placeholder. No signature is requested. Simulated accounts disappear immediately. This does not demonstrate independent signers or cross-day reuse.
 
 Run `node devnet/duel_probe.cjs` for a command-line check or `python tests/devnet_preview.py` for the browser test. Both require public devnet RPC access.
+
+## V9 devnet strategy gallery
+
+Use **Strategy gallery** to browse public strategies or review three rules for publication. The gallery checks the finalized program binary before wallet access. Publishing creates one strategy and one title with devnet SOL. A loaded strategy plays in recorded practice mode. Live challenges and title transfers are not enabled in this interface.
+
+The [release checklist](docs/V9-RELEASE.md) separates the local tests, hosted mobile upgrade and evidence still required from devnet. The browser loads the pinned Solana library only when opening the gallery and verifies its integrity.

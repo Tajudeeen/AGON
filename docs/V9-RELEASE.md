@@ -1,6 +1,8 @@
 # AGON V9 release rehearsal · 17 December 2026
 
-V8 remains on devnet. V9 is a local candidate compiled for the same program address.
+V9 finalized at slot 534089214 on the original program address.
+[Upgrade transaction](https://explorer.solana.com/tx/5WRkheGcicaZ7UtNWD9W6XX8MxBfVW9CDwJLcqnzU3F5zHGTzKXg5SRmYJrkfthkri7Pdrxb4kHEsxWEJnffFMKR?cluster=devnet).
+At finalized slot 534123329 the full 39,816 bytes matched, authority was unchanged and the upload buffer was closed. The mobile page now checks the complete executable before applying V8 storage-extension constraints.
 It changes the strategy, title and match layouts. It cannot play or migrate a V8 account.
 Keep the public app in practice mode until the new flow has live receipts.
 
@@ -18,7 +20,7 @@ The tested loader flow extends storage from 10,208 to 40,928 bytes in three step
 
 The local duel issued a strategy and title, opened a unique match, requested a scoped draw and rejected a forged callback. A simulated VRF response fixed five feeds. A 30-second setup interval separates callback and scoring. The VM exercised the real AGON delegation and return code, including a prefunded scratch address. The test harness supplies DLP, Hydra and VRF stand-ins, ledger transitions and recorded prices. All 35 selected observations and both scores were checked. The restored account matched all 656 bytes. The browser test interrupted an upload after four writes and required separate final approval.
 
-At devnet slot 534071016 the V8 bytes and authority matched. The VRF and delegation programs were executable, and the queue was owned by VRF. An unsigned extension simulation succeeded at slot 534071018. No on-chain allocation, upload or upgrade occurred.
+At devnet slot 534071016 the V8 bytes and authority matched. The VRF and delegation programs were executable, and the queue was owned by VRF. An unsigned extension simulation succeeded at slot 534071018. That simulation preceded the successful wallet upgrade.
 
 ## Remaining live test
 
@@ -35,3 +37,9 @@ Give five unfamiliar players the practice link without coaching. Ask each to sta
 Demo opening for the current build — “When two traders compare screenshots, they usually traded at different times. AGON gives their rules the same prices and the same clock. Watch what happens at the first reversal.” Show the first differing action, edit one rule, replay and explain the score. Label historical data, simulated balances and local program output on screen. Add the offline live duel only after the receipts exist.
 
 Check the [host announcement](https://luma.com/9psgd8hp) and [submission portal](https://build.magicblock.app/?stage=blitz#submit) again before submission. Confirm the exact cutoff and active form fields. Review the public repository, website, pitch, demo and actual MagicBlock transaction links in a signed-out browser.
+
+## Release update
+
+The [mobile signing site](https://agon-v9-sign.onrender.com/) serves the pinned V9 package. Its automatic deployments are disabled. The arena uses the finalized executable digest to gate strategy publication. It verifies both accounts after publication and allows a visitor to practice against the recorded rules. The browser test uses a disposable wallet and simulated RPC. It does not prove Phantom compatibility, live matchmaking or remote settlement.
+
+Read-only ER snapshots from Europe at slot 1343287033 and Asia at slot 1353727678 showed the AGON and Hydra accounts as executable. Each of the eight feeds passed the identity, confidence and freshness checks against the clock in the same snapshot. Run `node devnet/readiness.cjs` and `AGON_REGION=as node devnet/readiness.cjs` to repeat. These observations do not establish continuous availability, executable version, scheduler execution or sub-second latency.

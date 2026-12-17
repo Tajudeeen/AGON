@@ -61,6 +61,15 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
           if(writes!==config.writes.length||complete||!ui('go').textContent.includes('final'))throw Error('resume');
           await deployUpgrade();
           if(!(await inspectUpgrade()).done)throw Error('verification');
+          // Devnet finalized at exactly 39,816 bytes, unlike the padded VM.
+          capacity=programBytes.length;
+          submit=async()=>{throw Error('duplicate approval')};
+          await prepareUpgrade(AGON.sha);
+          await deployUpgrade();
+          if(!(await inspectUpgrade()).done||!ui('go').hidden)throw Error('exact-length return');
+          complete=false;
+          try{await inspectUpgrade();throw Error('invalid source accepted')}
+          catch(e){if(!e.message.includes('Unexpected storage size'))throw e}
           return 'V9 mobile simulation: interrupted upload resumed and final approval isolated';
         }""",(root/'program/agon.so').read_bytes().hex()))
         browser.close()

@@ -30,7 +30,7 @@ async function pack(){
    const html=fs.readFileSync(index,'utf8').replace('· V8','· V9').replace('Deploy AGON · sBPF v3','Upgrade AGON to V9')
      .replace(/A verified V7.*?buffer\.<\/p>/,'V9 replaces the fixed-basket interface. Existing V8 records do not migrate. Three storage extensions precede the resumable upload. Buffer rent returns to your wallet after upgrade.</p>')
      .replace('max="14"','max="'+(2+Math.ceil(bytes.length/900)+Math.ceil((bytes.length-10208)/10240))+'"')
-     .replace('<script src="/app.js?v=8">','<script src="/upgrade.js"></script><script src="/v9-mobile.js"></script><script src="/app.js?v=9">');
+     .replace('<script src="/app.js?v=8">','<script src="/upgrade.js"></script><script src="/v9-mobile.js?rev=2"></script><script src="/app.js?v=9">');
    fs.writeFileSync(index,html);
  }
  const lib=path.dirname(require.resolve('@solana/web3.js'));

@@ -527,6 +527,17 @@
       <p id="probeResult" role="status"></p>
       <a style="color:#ceb4ff" href="https://explorer.solana.com/address/Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV?cluster=devnet" target="_blank" rel="noopener">View deployed program ↗</a>
     </details>
+    <details id="chainTitles">
+      <summary>Strategy gallery · Solana devnet</summary>
+      <p>Browse public rules and try them in practice. A title controls the strategy’s crest. It carries no claim on the five market assets.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        <button id="findTitles">Browse strategies</button>
+        <button id="issueTitle">Review my rules</button>
+      </div>
+      <p id="galleryStatus" role="status" style="overflow-wrap:anywhere">Browsing is read-only. Publishing makes your rules and address public and uses test SOL.</p>
+      <div id="galleryReview"></div>
+      <div id="galleryList"></div>
+    </details>
     <details id="titleDemo">
       <summary>Who controls a strategy? · Local transfer replay</summary>
       <p>Follow one strategy through three wallets. The holder chooses its crest. The creator and the rules stay fixed.</p>
@@ -1031,6 +1042,130 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       inspectRound(captures.findIndex(r=>r.checkedBytes));
       el("replays").scrollIntoView({block:"start"});
     }
+    // V9 devnet gallery. Wallet actions are opt-in and independent of practice.
+    (() => {
+      const status=el('galleryStatus'), list=el('galleryList'), review=el('galleryReview');
+      const pid='Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV';
+      const digest='d5a7941a50bd43278165bd8f949b9fa57436f916a73761a41f31ef9a2f739fa3';
+      const crests=['Wolf','Viper','Owl','Stag'];
+      let sdk,active=false;
+      async function connect(){
+        if(!sdk)sdk=new Promise((resolve,reject)=>{
+          const s=document.createElement('script');
+          s.src='https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.4/lib/index.iife.min.js';
+          s.crossOrigin='anonymous';
+          s.integrity='sha384-I45YF+S0YGWIolUyTksLk9TNtTqaDgZg8e6T1OoBoJvvFmphqYNIPZw3Kl0TkZNN';
+          s.onload=()=>resolve(window.solanaWeb3);
+          s.onerror=()=>{sdk=null;reject(Error('Unable to verify the wallet library. Retry.'))};
+          document.head.append(s);
+        });
+        const w=await sdk,program=new w.PublicKey(pid);
+        const rpc=new w.Connection('https://api.devnet.solana.com',{commitment:'finalized',disableRetryOnRateLimit:true});
+        const loader=new w.PublicKey('BPFLoaderUpgradeab1e11111111111111111111111');
+        const [address]=w.PublicKey.findProgramAddressSync([program.toBytes()],loader);
+        if(await rpc.getGenesisHash()!=='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG')throw Error('Unexpected network.');
+        const [p,d]=await rpc.getMultipleAccountsInfo([program,address]);
+        if(!p?.executable||!p.owner.equals(loader)||!p.data.subarray(4).equals(address.toBuffer())||
+           !d?.owner.equals(loader)||d.data.readUInt32LE(0)!==3)throw Error('Program identity mismatch.');
+        const b=d.data.subarray(45);
+        const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b.subarray(0,39816))),
+          v=>v.toString(16).padStart(2,'0')).join('');
+        if(h!==digest||b.subarray(39816).some(Boolean))throw Error('V9 is not verified on devnet yet. Practice is available.');
+        return {w,rpc,program};
+      }
+      function node(tag,text){
+        const n=document.createElement(tag);n.textContent=text;return n;
+      }
+      function explorer(kind,key,label){
+        const a=node('a',label);
+        a.href='https://explorer.solana.com/'+kind+'/'+key+'?cluster=devnet';
+        a.target='_blank';a.rel='noopener noreferrer';a.style.color='#ddf87a';return a;
+      }
+      function describe(rules){
+        return rules.map((v,i)=>(i+1)+'. '+conds[Math.floor(v/5)]+' → '+actions[v%5]).join(' · ');
+      }
+      async function run(task){
+        if(active)return;
+        active=true;review.replaceChildren();
+        status.textContent='Verifying finalized devnet program…';
+        try{await task(await connect())}
+        catch(e){status.textContent=/429|rate limit/i.test(e.message)?'Devnet is busy. Retry in a minute.':e.message}
+        finally{active=false}
+      }
+      el('findTitles').onclick=()=>{
+        if(active)return;
+        list.replaceChildren();
+        run(async({w,program,rpc})=>{
+          const rows=await rpc.getProgramAccounts(program,{filters:[{dataSize:72},{memcmp:{offset:0,bytes:'3'}}]});
+          const keys=rows.slice(0,40).flatMap(x=>[x.pubkey,new w.PublicKey(x.account.data.subarray(40))]);
+          if(!keys.length){status.textContent='No finalized titles yet. Review your rules to publish the first.';return}
+          const {value,context}=await rpc.getMultipleAccountsInfoAndContext(keys,'finalized');
+          const cards=document.createDocumentFragment();
+          for(let i=0;i<keys.length;i+=2){
+            const s=value[i],t=value[i+1],strategy=keys[i],title=keys[i+1];
+            if(!s||!t||s.executable||t.executable||!s.owner.equals(program)||!t.owner.equals(program)||
+              s.data.length!==72||t.data.length!==80||s.data[0]!==2||t.data[0]!==1||!crests[t.data[1]]||
+              !s.data.subarray(40).equals(title.toBuffer())||!t.data.subarray(8,40).equals(strategy.toBuffer()))continue;
+            const rules=[...s.data.subarray(1,4)];
+            if(!validRules(rules))continue;
+            const creator=new w.PublicKey(s.data.subarray(8,40)),holder=new w.PublicKey(t.data.subarray(40,72));
+            const card=node('section',''),play=node('button','Practice against these rules');
+            card.style.cssText='padding:16px 0;border-top:1px solid #ffffff24;overflow-wrap:anywhere';
+            play.onclick=()=>{
+              rivals[3]=['Echo',rules.slice()];enemy=3;setup();
+              el('heading').scrollIntoView({block:'start'});
+            };
+            card.append(explorer('address',strategy,crests[t.data[1]]+' · '+encodeRules(rules)+' ↗'),
+              node('p',describe(rules)),node('small','Creator '+creator),node('br',''),
+              node('small','Holder '+holder),node('br',''),explorer('address',title,'Inspect title ↗'),node('p',''),play);
+            cards.append(card);
+          }
+          list.replaceChildren(cards);
+          status.textContent=list.childElementCount+' verified pairs at slot '+context.slot+'. Showing up to 40. Practice uses recorded prices.';
+        });
+      };
+      el('issueTitle').onclick=()=>run(async({rpc})=>{
+        const rules=mine.slice(),code=encodeRules(rules);
+        const rents=await Promise.all([72,80].map(n=>rpc.getMinimumBalanceForRentExemption(n)));
+        const total=rents[0]+rents[1];
+        if(!Number.isSafeInteger(total)||total<=0||total>10000000)throw Error('Unexpected rent estimate.');
+        status.textContent='Public rules · '+code+' · '+total/1e9+' devnet SOL for account rent plus network fees. Rules are permanent.';
+        const sign=node('button','Publish with Phantom');
+        review.append(node('p',describe(rules)),sign);
+        sign.onclick=()=>run(async({w,program,rpc})=>{
+          if(code!==encodeRules(mine))throw Error('Rules changed. Review them again.');
+          const wallet=window.phantom?.solana;
+          if(!wallet?.signTransaction)throw Error('Open in Phantom on devnet to publish.');
+          const {publicKey}=await wallet.connect();
+          const payer=new w.PublicKey(publicKey.toBytes()),pair=[w.Keypair.generate(),w.Keypair.generate()];
+          const latest=await rpc.getLatestBlockhash('confirmed');
+          const tx=new w.Transaction({feePayer:payer,recentBlockhash:latest.blockhash});
+          pair.forEach((k,i)=>tx.add(w.SystemProgram.createAccount({fromPubkey:payer,newAccountPubkey:k.publicKey,
+            space:i?80:72,lamports:rents[i],programId:program})));
+          tx.add(new w.TransactionInstruction({programId:program,keys:[...pair.map(k=>({pubkey:k.publicKey,isSigner:true,isWritable:true})),
+            {pubkey:payer,isSigner:true,isWritable:false}],data:Uint8Array.from([0,...rules])}));
+          tx.partialSign(...pair);
+          const expected=tx.serializeMessage();
+          status.textContent='Review two account creations and your V9 strategy in Phantom.';
+          const signed=w.Transaction.from((await wallet.signTransaction(tx)).serialize());
+          if(!signed.serializeMessage().equals(expected)||!signed.verifySignatures()||String(wallet.publicKey)!==String(payer))
+            throw Error('Wallet or transaction changed. Nothing was sent.');
+          const sig=await rpc.sendRawTransaction(signed.serialize(),{preflightCommitment:'confirmed',maxRetries:3});
+          const address=pair[0].publicKey;
+          review.append(explorer('tx',sig,'Check transaction ↗'));
+          status.textContent='Waiting for finalization. Check the receipt before retrying.';
+          const result=await rpc.confirmTransaction({...latest,signature:sig},'finalized');
+          if(result.value.err)throw Error('Publication failed. Inspect the receipt.');
+          const [s,t]=await rpc.getMultipleAccountsInfo(pair.map(k=>k.publicKey));
+          if(!s?.owner.equals(program)||!t?.owner.equals(program)||s.data.length!==72||t.data.length!==80||
+            s.data[0]!==2||t.data[0]!==1||!s.data.subarray(40).equals(pair[1].publicKey.toBuffer())||
+            !t.data.subarray(8,40).equals(address.toBuffer())||!s.data.subarray(8,40).equals(payer.toBuffer())||
+            !t.data.subarray(40,72).equals(payer.toBuffer())||code!==encodeRules([...s.data.subarray(1,4)]))
+            throw Error('Finalized account check failed. Inspect the receipt.');
+          status.textContent='Strategy and title verified. Browse to see your rules.';
+        });
+      });
+    })();
     let probeVersion=0;
     el("probeButton").onclick=async()=>{
       const version=++probeVersion, output=el("probeResult");
