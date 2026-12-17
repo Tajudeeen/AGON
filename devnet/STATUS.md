@@ -29,3 +29,18 @@ The three predefined local examples all favored the defender on this window. The
 ## Recurring instruction rehearsal
 
 The [separate pulse build](../program/README.md#recurring-checkpoint-experiment) advances a local match with repeated copies of one instruction. The v1 wallet binary remains unchanged. Local settlement survived a one-second delay when the original quote remained available. A replacement quote forced a void. Live scheduling remains open because this test supplies both the clock and recorded accounts. Measure simultaneous feed availability and bind an unambiguous sample before claiming timing fairness on a live rollup.
+
+## 17 December 2026 · Timing sensitivity
+
+The [archived probe](schedule-samples.json) started at 05:44:59 UTC. Two read-only sessions requested five feeds at seven checkpoints over 90 seconds. Each session attempted three calls per checkpoint at offsets of 150, 650 and 1,250 milliseconds from the due second. These are request targets, not guaranteed execution times. The fixture stores actual client timestamps, RPC slots and account bytes. To collect a new file with Python requests installed, run `python devnet/probe_schedule.py NEW_FILE.json`. No wallet is used.
+
+| Region | Defender margin at 150 ms (bp) | At 650 ms (bp) | At 1,250 ms |
+| --- | ---: | ---: | --- |
+| Asia | +0.20298743 | −0.09645546 | No eligible path |
+| Europe | −0.20274548 | +0.18569490 | No eligible path |
+
+The two early paths passed the second-level timestamp check at all seven checkpoints in each region. Every checkpoint differed in at least one price. The JavaScript scorer and the compiled pulse program agreed on all four final balances per region. Rules were fixed at [7,12,1] versus [21,8,1]. This single matched window shows sensitivity to timing. It cannot estimate how often winners change.
+
+An exact 1,500-slot interval rejected substitute observations but also voided both recorded paths at the first 15-second checkpoint. Asia's first observation was one slot late. Europe's first was ten slots early and the next was already late. Idealized exact-slot controls settled. The sparse client sample cannot establish what an on-rollup cranker could observe in every slot.
+
+**Decision:** Keep both timing variants experimental. Before ranked play, establish a single independently verifiable observation per checkpoint, available to retries without caller selection. Test a retained, authenticated feed update or a canonical rollup snapshot under actual scheduling delays. Never substitute the next price. Public deployment remains paused.

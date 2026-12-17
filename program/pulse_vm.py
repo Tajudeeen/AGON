@@ -134,3 +134,29 @@ def exercise(vm, pid, strategy, feeds, open_match, send, now):
     send([ix])
     assert vm.get_account(match).data[:3] == bytes([3,2,0])
     print('One overwritten quote: five rejected retries, void at 36 seconds')
+
+    # Same second, different observed slots. Both paths must be scored from
+    # the actual account bytes, without carrying a quote into a later slot.
+    path = '../devnet/schedule-samples.json'
+    probe = json.loads(Path(path).read_text())
+    reports = json.loads(subprocess.check_output(['node', '../devnet/availability.cjs', path]))
+    for run, report in zip(probe['runs'], reports, strict=True):
+        winners = []
+        for j, offset in enumerate((150, 650)):
+            match, _, ix, _ = create(probe['start'])
+            expected = report['outcomes'][j]
+            assert expected, 'incomplete recorded path'
+            for i, sample in enumerate(run['samples'][j::3]):
+                assert sample['index']==i and sample['offset']==offset
+                now(sample['received']//1000)
+                load(sample)
+                send([ix])
+            state=vm.get_account(match).data
+            assert state[:2]==bytes([2,7])
+            assert struct.unpack_from('<Q',state,80)[0]==int(expected['defender'])
+            assert struct.unpack_from('<Q',state,152)[0]==int(expected['challenger'])
+            winner=['draw','defender','challenger'][state[2]]
+            assert winner==expected['winner']
+            winners.append(winner)
+        assert winners[0]!=winners[1]
+        print(run['region'], 'same-second reversal reproduced in SBF', winners)

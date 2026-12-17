@@ -6,9 +6,14 @@ from elftools.elf.elffile import ELFFile
 import argparse, json
 parser=argparse.ArgumentParser()
 parser.add_argument('--pulse',action='store_true',help='Build the local recurring tick experiment separately')
-pulse=parser.parse_args().pulse
+parser.add_argument('--slot-lock',action='store_true',help='Separate exact-slot experiment')
+args=parser.parse_args()
+pulse=args.pulse or args.slot_lock
 stem='agon_pulse' if pulse else 'agon'
 defines=['-DAGON_PULSE=1'] if pulse else []
+if args.slot_lock:
+    defines.append('-DAGON_SLOT_LOCK=1')
+    stem='agon_slot'
 from solders.pubkey import Pubkey
 keys = dict(clock_key="SysvarC1ock11111111111111111111111111111111",
             clock_owner="Sysvar1111111111111111111111111111111111111",

@@ -19,8 +19,15 @@ typedef struct {
     Side side[2];
     u64 prices[7][5],last_ts[5];
     i64 previous[5];
+#ifdef AGON_SLOT_LOCK
+    u64 start_slot;
+#endif
 } Match;
+#ifdef AGON_SLOT_LOCK
+_Static_assert(sizeof(Match)==592,"slot experiment layout");
+#else
 _Static_assert(sizeof(Match)==584,"match layout");
+#endif
 FN int equal(const u64 *a,const u64 *b){
     return a[0]==b[0]&&a[1]==b[1]&&a[2]==b[2]&&a[3]==b[3];
 }
@@ -90,6 +97,10 @@ u64 entrypoint(u8 *input){
         CHECK(!equal((u64*)(s->data+8),a[2]->key),12);
         copy(m->strategy,s->key);copy(m->challenger,a[2]->key);
         m->state=1;m->start=now;
+#ifdef AGON_SLOT_LOCK
+        m->start_slot=word(clock->data);
+        CHECK(m->start_slot<=~0ULL-9000,23);
+#endif
         init(&m->side[0],s->data+1);init(&m->side[1],ix+1);
         return 0;
     }
@@ -104,6 +115,12 @@ u64 entrypoint(u8 *input){
 #endif
     int t=m->next;
     u64 due=m->start+t*15;
+#ifdef AGON_SLOT_LOCK
+    // Experimental 100 slots/s. The caller cannot supply or shift the grid.
+    u64 slot=word(clock->data),target=m->start_slot+1500ULL*t;
+    if(slot>target || now>due+5){m->state=3;return 0;}
+    if(slot<target)return 0;
+#endif
 #ifdef AGON_PULSE
     if(now<due)return 0;
 #else

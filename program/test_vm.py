@@ -13,7 +13,8 @@ from solders.system_program import create_account, CreateAccountParams
 vm = LiteSVM()
 pid = Pubkey.new_unique()
 pulse_mode = '--pulse' in sys.argv
-vm.add_program_from_file(pid, 'agon_pulse.so' if pulse_mode else 'agon.so')
+locked = '--slot-lock' in sys.argv
+vm.add_program_from_file(pid, 'agon_slot.so' if locked else ('agon_pulse.so' if pulse_mode else 'agon.so'))
 payer = Keypair()
 vm.airdrop(payer.pubkey(), 1_000_000_000)
 feeds = list(map(Pubkey.from_string,json.loads(Path('feeds.json').read_text())))
@@ -45,7 +46,7 @@ def now(t):
 
 def open_match(player, error=None, rules=(21,8,1)):
     k=Keypair()
-    send([create(k,584),Instruction(pid,bytes([1,*rules]),[
+    send([create(k,592 if locked else 584),Instruction(pid,bytes([1,*rules]),[
         meta(k.pubkey(),True,True),meta(strategy),meta(player.pubkey(),True),meta(clock)])],[player,k],error)
     return k.pubkey()
 
@@ -75,6 +76,11 @@ assert original[:4]==bytes([1,7,12,1])
 now(1797424000)
 open_match(creator,12)
 del creator,store
+
+if locked:
+    from slot_vm import exercise
+    exercise(vm, pid, feeds, open_match, send)
+    sys.exit(0)
 
 if pulse_mode:
     from pulse_vm import exercise

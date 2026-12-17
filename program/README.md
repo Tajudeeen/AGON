@@ -114,3 +114,19 @@ A quote must carry the scheduled Unix second. Delivery can be up to five seconds
 | One feed replaces the 30-second quote | Rejected five retries. Void at 36 seconds. |
 
 The cadence test assumes 96 one-second opportunities and holds recorded prices between observations. The example slot rate and fee ceiling are test inputs. The planner bounds the requested iterations and estimated cost locally. It does not reserve funds or enforce a budget on-chain. The VM harness advances time and submits transactions. There is no Hydra registration, caller authentication, delegation or network execution. A live test must measure how often the required five quotes coexist. Multiple updates can share a Unix second, so a timestamp alone does not identify a unique update within that second.
+
+## Hydra instruction rehearsal and exact-slot experiment
+
+The [Hydra instruction builder](hydra.cjs) prepares unsigned create, trigger, checkpoint and cancel instructions. The rollup program is `eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf`. The JavaScript SDK's base-layer Hydra ID would derive a different crank. The test pins a sponsor-bound address independently derived in Python with solders and compares the encoded template with a compiled transaction. No transaction is submitted. The fee ceiling is local and excludes rent.
+
+This targets the permissionless local pulse handler only. The handler cannot authenticate Hydra. A live adapter still needs a funded sponsor, stored crank address, instructions sysvar and top-level caller check. The rollup must create and trigger the schedule, then commit the result. See [hydra-api 0.2.1](https://docs.rs/crate/hydra-api/0.2.1/source/src/instruction.rs) and [the SDK caller check](https://docs.rs/crate/ephemeral-rollups-sdk/0.20.1/source/src/crank/verify.rs).
+
+Reproduce from the repository root after installing the normal VM dependencies.
+
+```sh
+node devnet/availability.cjs devnet/schedule-samples.json
+(cd program && python build.py --pulse && python test_vm.py --pulse)
+(cd program && python build.py --slot-lock && python test_vm.py --slot-lock)
+```
+
+The slot experiment builds `agon_slot.so` with a separate 592-byte match layout. It records the opening slot and accepts only that slot plus 1,500 slots per checkpoint. The opening tick must occur in the opening slot. The next call after a missed slot makes the match void. No rolling forward and no fallback to an indexed instruction. This is a test of one timing policy. It does not prevent inconsistent updates within one slot or demonstrate live Hydra execution. Neither experimental program is in the signing package.

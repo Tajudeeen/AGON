@@ -1,12 +1,14 @@
 // Bounded v1 checkpoint driver. Returns unsigned instructions only.
 // Clock and account observations must come from the same ledger snapshot.
 const { PublicKey } = require("@solana/web3.js");
-const { DelegationStatus, DELEGATION_PROGRAM_ID, HYDRA_PROGRAM_ID,
+const { DelegationStatus, DELEGATION_PROGRAM_ID,
   delegationRecordPdaFromDelegatedAccount, parseDelegationRecordAccount,
 } = require("@magicblock-labs/ephemeral-rollups-sdk");
 const {createHash} = require("node:crypto");
 const {checkpoint, result} = require("./client.cjs");
 
+// hydra-api 0.2.1 consts::ephemeral::ID. The JS SDK HYDRA_PROGRAM_ID is base-layer.
+const ER_HYDRA = new PublicKey("eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf");
 const key = value => new PublicKey(value);
 const requireOK = (ok, reason) => { if (!ok) throw Error(reason); };
 
@@ -30,7 +32,7 @@ async function checkDelegation(connection, match, validator) {
 function crankAddress(sponsor, match) {
   const seed = createHash("sha256").update("agon:checkpoint:v1").update(key(match).toBuffer()).digest();
   const [crank,bump] = PublicKey.findProgramAddressSync(
-    [Buffer.from("crank"),key(sponsor).toBuffer(),seed], HYDRA_PROGRAM_ID);
+    [Buffer.from("crank"),key(sponsor).toBuffer(),seed], ER_HYDRA);
   return {crank, seed, bump};
 }
 
@@ -81,4 +83,4 @@ function keeper(opening, budget) {
   };
 }
 
-module.exports={keeper,checkDelegation,crankAddress};
+module.exports={ER_HYDRA,keeper,checkDelegation,crankAddress};
