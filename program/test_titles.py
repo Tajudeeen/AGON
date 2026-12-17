@@ -14,14 +14,16 @@ from solders.transaction_metadata import FailedTransactionMetadata
 
 vm = LiteSVM()
 pid = Pubkey.new_unique()
-draw='--draw' in sys.argv
+v9='--v9' in sys.argv
+draw='--draw' in sys.argv or v9
 if draw:
     import draw_keys as dk
+    if v9: dk.production_id()
     pid=dk.program
-    vm.add_program_from_file(dk.vrf,'test_only_vrf.so')
+    vm.add_program_from_file(dk.vrf,'test_only_vrf_v9.so' if v9 else 'test_only_vrf.so')
     vm.set_account(dk.queue,Account(10_000_000,bytes(192),dk.vrf))
 scheduled='--scheduled' in sys.argv or draw
-vm.add_program_from_file(pid, 'agon_draw.so' if draw else 'agon_titles_hydra.so' if scheduled else 'agon_titles.so')
+vm.add_program_from_file(pid, 'agon_v9.so' if v9 else 'agon_draw.so' if draw else 'agon_titles_hydra.so' if scheduled else 'agon_titles.so')
 sponsor,authority,cranker=[Keypair() for _ in range(3)]
 plans={}
 if scheduled:
@@ -93,7 +95,7 @@ def duel(player,error=None,swap=False):
 s,t=create()
 if draw:
     from draw_vm import exercise
-    exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,now,rent)
+    exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,now,rent,v9)
     bridge.stdin.close()
     assert bridge.wait(timeout=5)==0
     sys.exit(0)

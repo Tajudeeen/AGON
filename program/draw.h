@@ -39,6 +39,11 @@ FN u64 consume_draw(Account **a,u8 *ix,u64 *pid){
         pool[j]=pool[used++];
     }
     if(used<5){m->state=3;return 0;}
+#ifdef AGON_V9
+    // Leave a fixed interval for delegation and scheduler setup after fulfillment.
+    CHECK(now<0x7fffffffffffffffULL-150,68);
+    now+=30;
+#endif
     m->start=now;m->state=1;
     return 0;
 }

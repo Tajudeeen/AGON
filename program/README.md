@@ -195,3 +195,41 @@ can be checked again without resending the commit.
 V8 lacks owner-side delegation and return handlers. The innerOnly instruction
 is for CPI planning only. Do not submit it directly. A compatible owner
 program and a live round trip remain required before enabling this in the UI.
+
+### Program-derived match delegation and return (local candidate)
+
+Run `python build.py --pda && python test_vm.py --pda` from program/.
+The isolated agon_pda.so build adds opcode 7. Use openDerived in pda.cjs
+with a fresh 32-byte random nonce and the rent exemption for 584 bytes.
+Keep the returned nonceHex with the public opening. The program signs
+System Program creation with the seeds "match", challenger public key,
+nonce and bump. The challenger funds the match. A failed open rolls back
+creation. For the delegation plan, pass the three seeds without the bump.
+Legacy openings lack nonceHex and cannot use this PDA return path.
+
+Run `python test_integration.py` to compile the isolated candidate and
+test-only DLP separately. For a derived opening, plan().delegate (after
+awaiting plan) is the unsigned owner instruction for the candidate.
+Legacy matches get null. Never submit innerOnly or install test_only_dlp.so
+outside the isolated VM.
+
+Opcode 8 checks the player signature, opening, match seeds, buffer and
+program IDs before moving the state to a scratch buffer and invoking DLP.
+The return callback checks the canonical DLP-owned buffer signer and
+reconstructs the exact match PDA using the stored challenger and nonce.
+The system program requires the restoration payer to sign. Replays cannot
+overwrite a restored account. The callback trusts the authenticated DLP
+state. Independent scoring verification remains a client responsibility.
+
+The VM uses the compiled AGON program, SDK instruction bytes, real system
+CPIs and a test DLP signer. The harness simulates ledger transitions,
+including supplying the scored buffer and funding the record. It does
+not prove remote execution, DLP fee handling, validator availability,
+or checkpoint timing. The candidate requires empty creation targets and
+supports rent exemption multipliers of 1 or 2. A prefunded scratch PDA
+is handled by allocating and assigning it before copying state. V9 tests this case.
+
+Protocol references:
+- [Owner SDK](https://github.com/magicblock-labs/ephemeral-rollups-sdk/blob/main/rust/sdk/src/cpi.rs)
+- [Return CPI](https://github.com/magicblock-labs/delegation-program/blob/main/src/processor/fast/undelegate.rs)
+- [Discriminator](https://github.com/magicblock-labs/delegation-program/blob/main/dlp-api/src/consts.rs)

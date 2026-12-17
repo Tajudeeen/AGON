@@ -14,14 +14,14 @@ const requireOK = (ok, reason) => { if (!ok) throw Error(reason); };
 
 // A read-only prerequisite for an ER run. This is not a delegation instruction.
 async function checkDelegation(connection, match, validator, size=584) {
-  requireOK(size===584||size===616, "unsupported match layout");
+  requireOK(size===584||size===616||size===656, "unsupported match layout");
   const address = key(match);
   const record = delegationRecordPdaFromDelegatedAccount(address);
   const {context, value:[target, info]} = await connection.getMultipleAccountsInfoAndContext(
     [address,record], "confirmed");
   requireOK(target && !target.executable && target.owner.equals(DELEGATION_PROGRAM_ID)
       && target.data.length === size && target.lamports > 0, "match not delegated");
-  requireOK(info && !info.executable && info.data.length >= 40, "missing delegation record");
+  requireOK(info && info.owner.equals(DELEGATION_PROGRAM_ID) && !info.executable && info.data.length >= 40, "missing delegation record");
   const parsed = parseDelegationRecordAccount(info);
   requireOK(parsed.status === DelegationStatus.Delegated &&
     parsed.validator.equals(key(validator)), "wrong delegation or validator");

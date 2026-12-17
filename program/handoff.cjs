@@ -30,6 +30,13 @@ function handoff(opening,validator){
   const v=new PublicKey(validator);
   assert(!v.equals(PublicKey.default),'missing validator');
   const start=initial(o);
+  let seeds=[];
+  if(o.nonceHex!==undefined){
+    assert(/^[0-9a-f]{64}$/.test(o.nonceHex),'invalid nonce');
+    const derived=require('./pda.cjs').deriveMatch(program,payer,Buffer.from(o.nonceHex,'hex'));
+    assert(derived.match.equals(match),'match seed mismatch');
+    seeds=derived.seeds;
+  }
   function owned(a){
     assert(a && a.owner.equals(program) && !a.executable && a.lamports>0,'match ownership');
     return {...a,address:match};
@@ -45,8 +52,9 @@ function handoff(opening,validator){
       const {account}=await baseState(base,'confirmed');
       assert(account.data.equals(start),'opening mismatch');
       // The owner must prepare the buffer and authorize this CPI.
-      return {requiresOwnerProgram:true,innerOnly:sdk.createDelegateInstruction(
-        {payer,delegatedAccount:match,ownerProgram:program},{validator:v,seeds:[]})};
+      const delegate=seeds.length?require('./pda.cjs').delegateDerived(program,payer,seeds[2],v):null;
+      return {requiresOwnerProgram:true,delegate,innerOnly:sdk.createDelegateInstruction(
+        {payer,delegatedAccount:match,ownerProgram:program},{validator:v,seeds})};
     },
     async enter(base,er,budget){
       const delegation=await checkDelegation(base,match,v);

@@ -1,4 +1,4 @@
-// Solana aligned loader ABI. Only the isolated draw build invokes a VRF program.
+// Solana aligned loader ABI. CPI support is isolated to experimental builds.
 typedef unsigned char u8;
 typedef unsigned long long u64;
 typedef long long i64;
@@ -75,6 +75,10 @@ FN void init(Side *s,u8 *rules){
 #ifdef AGON_DRAW
 #include "draw.h"
 #endif
+#ifdef AGON_PDA
+#include "pda.h"
+#include "handoff.h"
+#endif
 u64 entrypoint(u8 *input){
     u64 n=*(u64*)input;
 #ifdef AGON_DRAW
@@ -83,12 +87,14 @@ u64 entrypoint(u8 *input){
     CHECK(n==3||n==4||n==5||n==8,1);
 #elif defined(AGON_TITLES)
     CHECK(n==3||n==4||n==5||n==7,1);
+#elif defined(AGON_PDA)
+    CHECK(n==2||n==4||n==5||n==7||n==8,1);
 #else
     CHECK(n==2||n==4||n==7,1);
 #endif
 #ifdef AGON_DRAW
     Account *a[10]={0};
-#elif defined(AGON_HYDRA)
+#elif defined(AGON_HYDRA) || defined(AGON_PDA)
     Account *a[8]={0};
 #else
     Account *a[7]={0};
@@ -103,8 +109,13 @@ u64 entrypoint(u8 *input){
     u64 len=*(u64*)ptr;
     u8 *ix=ptr+8;
 #ifdef AGON_DRAW
+#ifdef AGON_V9
+    CHECK((n==2&&len==2)||(n==3&&(len==4||len==10||len==72))||(n==4&&(len==10||len==93))||
+          (n==10&&len==77)||(n==8&&(len==2||len==131)),3);
+#else
     CHECK((n==2&&len==2)||(n==3&&(len==4||len==10||len==72))||(n==4&&len==10)||
           (n==10&&len==36)||(n==8&&len==2),3);
+#endif
 #elif defined(AGON_HYDRA)
     CHECK((n==3&&(len==4||len==10))||(n==4&&len==10)||
           (n==5&&len==36)||(n==8&&len==2),3);
@@ -112,7 +123,11 @@ u64 entrypoint(u8 *input){
     CHECK((n==3&&(len==4||len==10))||(n==4&&len==10)||
           (n==5&&len==4)||(n==7&&len==2),3);
 #else
+#ifdef AGON_PDA
+    CHECK(n==8?len==131:n==5?len==45:(len==2||len==4||(n==4&&len==93)),3);
+#else
     CHECK(len==2||len==4,3);
+#endif
 #endif
     u8 *program=ix+len;
     // The program id follows the instruction without alignment padding.
@@ -120,6 +135,23 @@ u64 entrypoint(u8 *input){
     for(int i=0;i<4;i++)program_id[i]=word(program+8*i);
 #ifdef AGON_DRAW
     if(len==72)return consume_draw(a,ix,program_id);
+#endif
+#ifdef AGON_PDA
+    if(n==8&&len==131)return delegate_match(a,ix,program_id);
+    if(len==93)return restore_match(a,ix,program_id);
+#ifdef AGON_V9
+    if(n==10){
+        CHECK(ix[0]==7&&valid(ix+1)&&a[2]->signer&&a[2]->writable,80);
+        CHECK(!fund_match(a,ix,program_id),81);
+    }
+#else
+    int derived=n==5;
+    if(derived){
+        CHECK(ix[0]==7&&valid(ix+1)&&a[2]->signer&&a[2]->writable,80);
+        CHECK(fund_match(a,ix,program_id)==0,81);
+        n=4;
+    }
+#endif
 #endif
     Account *out=a[0];
     CHECK(out->writable&&equal(out->owner,program_id)&&!out->executable,4);
@@ -161,10 +193,17 @@ u64 entrypoint(u8 *input){
     if(opening){ // open [match, strategy, challenger, clock]
         Account *s=a[1];
 #ifdef AGON_HYDRA
+#ifdef AGON_V9
+        CHECK(!m->state,10);
+#else
         CHECK(ix[0]==1&&valid(ix+1)&&out->signer&&a[2]->signer&&!m->state,10);
+#endif
         for(int i=0;i<4;i++)m->crank[i]=word(ix+4+8*i);
         CHECK(m->crank[0]|m->crank[1]|m->crank[2]|m->crank[3],30);
 #else
+#ifdef AGON_PDA
+        if(derived){CHECK(!m->state,82);}else
+#endif
         CHECK(len==4&&ix[0]==1&&valid(ix+1)&&out->signer&&a[2]->signer&&!m->state,10);
 #endif
 #ifdef AGON_TITLES

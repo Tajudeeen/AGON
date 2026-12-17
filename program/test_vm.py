@@ -14,7 +14,8 @@ vm = LiteSVM()
 pid = Pubkey.new_unique()
 pulse_mode = '--pulse' in sys.argv
 locked = '--slot-lock' in sys.argv
-vm.add_program_from_file(pid, 'agon_slot.so' if locked else ('agon_pulse.so' if pulse_mode else 'agon.so'))
+derived='--pda' in sys.argv
+vm.add_program_from_file(pid, 'agon_pda.so' if derived else 'agon_slot.so' if locked else ('agon_pulse.so' if pulse_mode else 'agon.so'))
 payer = Keypair()
 vm.airdrop(payer.pubkey(), 1_000_000_000)
 feeds = list(map(Pubkey.from_string,json.loads(Path('feeds.json').read_text())))
@@ -45,6 +46,21 @@ def now(t):
     vm.set_clock(c)
 
 def open_match(player, error=None, rules=(21,8,1)):
+    if derived:
+        vm.airdrop(player.pubkey(),20_000_000)
+        nonce=bytes(Pubkey.new_unique())
+        address,bump=Pubkey.find_program_address([b'match',bytes(player.pubkey()),nonce],pid)
+        rent=vm.minimum_balance_for_rent_exemption(584)
+        data=bytes([7,*rules])+nonce+bytes([bump])+struct.pack('<Q',rent)
+        keys=[meta(address,False,True),meta(strategy),meta(player.pubkey(),True,True),
+              meta(clock),meta(Pubkey.default())]
+        send([Instruction(pid,data,keys)],[player],error)
+        if error:
+            assert vm.get_account(address) is None
+        else:
+            assert vm.get_account(address).owner==pid
+            send([Instruction(pid,data,keys)],[player],81)
+        return address
     k=Keypair()
     send([create(k,592 if locked else 584),Instruction(pid,bytes([1,*rules]),[
         meta(k.pubkey(),True,True),meta(strategy),meta(player.pubkey(),True),meta(clock)])],[player,k],error)
@@ -75,6 +91,9 @@ original=vm.get_account(strategy).data
 assert original[:4]==bytes([1,7,12,1])
 now(1797424000)
 open_match(creator,12)
+if derived and "--handoff" in sys.argv:
+    from handoff_vm import exercise
+    exercise(vm,pid,strategy,send,meta,now,fixture,tick)
 del creator,store
 
 if locked:

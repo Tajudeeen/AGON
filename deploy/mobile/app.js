@@ -89,6 +89,7 @@ async function check(){
  if(!routes[current].verified)requireOK(await rpc.getGenesisHash()==='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG','Unexpected cluster. Stopped.');
 }
 async function inspect(){
+ if(AGON.upgrade)return inspectUpgrade();
  const [p,d,b,wallet]=await rpc.getMultipleAccountsInfo([config.program,config.data,config.buffer,payer]);
  if(p||d){
   requireOK(p?.executable&&p.owner.equals(loader)&&p.data.readUInt32LE(0)===2&&
@@ -121,7 +122,7 @@ async function prepare(wallet){
  requireOK(provider?.connect&&provider?.signTransaction,'Open this link inside Phantom.');
  await provider.connect();
  payer=new PublicKey(provider.publicKey.toString());
- requireOK((await PublicKey.createWithSeed(payer,seedFor(AGON.sha),loader)).toBase58()===AGON.program,'Switch to the required wallet and reconnect.');
+ requireOK((await PublicKey.createWithSeed(payer,seedFor(AGON.upgrade?AGON.previous:AGON.sha),loader)).toBase58()===AGON.program,'Switch to the required wallet and reconnect.');
  ui('wallet').textContent=payer.toBase58();
  await check();
  const response=await fetch('agon.so',{cache:'no-store'});
@@ -129,6 +130,7 @@ async function prepare(wallet){
  programBytes=new Uint8Array(await response.arrayBuffer());
  const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',programBytes)),b=>b.toString(16).padStart(2,'0')).join('');
  requireOK(sha===AGON.sha,'Binary digest mismatch. Stopped.');
+ if(AGON.upgrade)return prepareUpgrade(sha);
  const fees=[];
  for(const size of [37+programBytes.length,45+programBytes.length,36])fees.push(await rpc.getMinimumBalanceForRentExemption(size));
  const [buffer,data,program]=fees;
@@ -166,7 +168,7 @@ async function submit(txs,label,repair=false){
   if(repair)requireOK((await inspect()).repair,'Upload changed while signing. Stopped.');
   if(txs[i]===config.finish){
     const state=await inspect();
-    requireOK(state.buffer&&!state.missing.length,'Program upload did not verify.');
+    requireOK(state.buffer&&!state.missing.length&&!state.remaining,'Program upload did not verify.');
   }
   requireOK(provider.publicKey?.equals(payer),'Wallet changed.');
   const signature=await rpc.sendRawTransaction(packets[i],{preflightCommitment:'confirmed',maxRetries:3});
@@ -183,6 +185,7 @@ async function submit(txs,label,repair=false){
  }
 }
 async function deploy(){
+ if(AGON.upgrade)return deployUpgrade();
  if(current!==routes.length-1){
    current=routes.length-1;
    try{await check()}catch(e){current=0;await check()}
@@ -220,7 +223,7 @@ function bind(id,action){
  };
 }
 function injected(){return window.phantom?.solana || (window.solana?.isPhantom?window.solana:null)}
-const base=location.origin+'/?v=8';
+const base=location.origin+(AGON.upgrade?'/?v=9':'/?v=8');
 ui('open').href='https://phantom.com/ul/browse/'+encodeURIComponent(base)+'?ref='+encodeURIComponent(location.origin);
 function detect(){
  const present=!!injected();

@@ -11,7 +11,13 @@ parser.add_argument('--titles',action='store_true',help='Build separate transfer
 parser.add_argument('--mock-hydra',action='store_true',help='Test-only scheduler stand-in for LiteSVM')
 parser.add_argument('--draw',action='store_true',help='Scheduled title experiment with scoped VRF CPI')
 parser.add_argument('--mock-vrf',action='store_true',help='Test-only VRF stand-in')
+parser.add_argument("--pda", action="store_true")
+parser.add_argument("--mock-dlp",action="store_true")
+parser.add_argument("--v9",action="store_true")
 args=parser.parse_args()
+if args.v9:
+    if not (args.mock_vrf or args.mock_dlp): args.draw=True
+    if args.mock_vrf and args.mock_dlp: parser.error("Separate test doubles")
 if args.draw or args.mock_vrf:
     if args.titles or args.slot_lock or args.pulse or args.mock_hydra or (args.draw and args.mock_vrf):
         parser.error("Build the draw consumer and test double separately")
@@ -39,8 +45,17 @@ if args.draw:
     stem='agon_draw'
 if args.mock_vrf:
     stem='test_only_vrf'
+if args.pda or args.mock_dlp:
+    if stem!='agon': parser.error('PDA build requires indexed fixed basket')
+    stem='test_only_dlp' if args.mock_dlp else 'agon_pda'
+    defines+=['-DAGON_PDA=1','-mllvm','-bpf-stack-size=4096']
+if args.v9:
+    if args.draw: stem='agon_v9'
+    else: stem+='_v9'
+    defines+=['-DAGON_V9=1']
+    if args.draw: defines+=['-DAGON_PDA=1']
 from solders.pubkey import Pubkey
-keys = dict(hydra_key="eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf",
+keys = dict(dlp_key='DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh',hydra_key="eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf",
             instructions_key="Sysvar1nstructions1111111111111111111111111",
             clock_key="SysvarC1ock11111111111111111111111111111111",
             clock_owner="Sysvar1111111111111111111111111111111111111",
@@ -48,6 +63,7 @@ keys = dict(hydra_key="eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf",
 keys.update({f"feed{i}":k for i,k in enumerate(json.loads(Path('feeds.json').read_text()))})
 if args.draw or args.mock_vrf:
     import draw_keys as dk
+    if args.v9: dk.production_id()
     keys.update(draw_pid=str(dk.program),vrf_key=str(dk.vrf),queue_key=str(dk.queue),
                 request_key=str(dk.request),callback_key=str(dk.callback),
                 hashes_key='SysvarS1otHashes111111111111111111111111111')
@@ -60,7 +76,7 @@ with open('keys.h','w') as f:
         words=struct.unpack('<4Q',bytes(Pubkey.from_string(key)))
         check=' && '.join(f'((u64*)(p))[{i}]=={word}ULL' for i,word in enumerate(words))
         print(f'#define {name}(p) ({check})',file=f)
-subprocess.run([sys.executable,'-m','ziglang','cc','-target','bpfel-freestanding','-O2','-mcpu=v1','-Wall','-Werror','-g0','-fno-stack-protector',*defines,'-c','mock_hydra.c' if args.mock_hydra else 'mock_vrf.c' if args.mock_vrf else 'agon.c','-o',stem+'.o'],check=True)
+subprocess.run([sys.executable,'-m','ziglang','cc','-target','bpfel-freestanding','-O2','-mcpu=v1','-Wall','-Werror','-g0','-fno-stack-protector',*defines,'-c','mock_dlp.c' if args.mock_dlp else 'mock_hydra.c' if args.mock_hydra else 'mock_vrf.c' if args.mock_vrf else 'agon.c','-o',stem+'.o'],check=True)
 with open(stem+'.o','rb') as f:
     obj=ELFFile(f)
     for section in obj.iter_sections():
@@ -75,8 +91,10 @@ end=offset+len(code)
 table=(end+len(names)+7)&~7
 # Strict sBPF v3, SIMD-0189. No rodata. One execute-only segment at 2^32.
 # Static calls require different encoding. This tool accepts only fully inlined code.
-# Only the separate VRF experiment uses the sol_invoke_signed_c static syscall.
-allowed={bytes.fromhex("85000000859c2ba2")} if args.draw or args.mock_vrf else set()
+# Each separate CPI experiment uses the sol_invoke_signed_c static syscall.
+allowed={bytes.fromhex("85000000859c2ba2")} if args.draw or args.mock_vrf or args.pda or args.mock_dlp else set()
+if args.pda or args.mock_dlp or args.v9:
+    allowed.update(bytes.fromhex(x) for x in ["85000000384a5048","85000000f68871bf"])
 if not code or len(code)%8 or any(code[i] in (0x85,0x8d) and code[i:i+8] not in allowed for i in range(0,len(code),8)):
     raise ValueError("expected aligned, call-free code")
 base=1<<32

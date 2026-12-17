@@ -1,5 +1,7 @@
 # AGON
 
+[V9 release rehearsal and outstanding live checks](docs/V9-RELEASE.md)
+
 [Judge intelligence and release review](docs/JUDGE-INTELLIGENCE.md) · Run `npm run review` before each milestone.
 
 **Your strategy plays on.** Build three rules, face a rival on the same market window, then change one decision and replay the result.
