@@ -43,3 +43,40 @@ writeFileSync(
       "; /* END AGON CAPTURES */",
   ),
 );
+
+// Append a new window without renumbering any prior share or replay code.
+// Ship the same integer arithmetic as the verifier in the single-file build.
+const raw = require("../program/raw.json");
+const {portfolio} = require("./verify.cjs");
+const playable = /\/\* BEGIN AGON WINDOW \*\/[\s\S]*?\/\* END AGON WINDOW \*\//;
+const html = readFileSync(index, "utf8");
+if (!playable.test(html)) throw Error("Missing playable marker");
+const prices = raw.snapshots.map(s => s.quotes.map(q => q.p));
+const stamp = new Date(raw.start*1000).toUTCString().slice(5,-4);
+const code = `/* BEGIN AGON WINDOW */
+    const recordedId = tapes.length;
+    tapes.push(${JSON.stringify([stamp,prices])});
+    const total = a => a.reduce((x,y)=>x+y,0n);
+    ${portfolio.toString()}
+    /* END AGON WINDOW */`;
+writeFileSync(index,html.replace(playable,()=>code));
+
+// Mobile webviews do not uniformly support WebCrypto Ed25519.
+const edMarker = /\/\* BEGIN AGON VERIFY \*\/[\s\S]*?\/\* END AGON VERIFY \*\//;
+const current = readFileSync(index,"utf8");
+if (!edMarker.test(current)) throw Error("Missing verifier marker");
+const licenses = ["curves","hashes"].map(lib =>
+  readFileSync(join(__dirname,"..","node_modules","@noble",lib,"LICENSE"),"utf8"));
+const built = require("esbuild").buildSync({
+  stdin:{resolveDir:join(__dirname,".."),contents:`
+    import {ed25519} from "@noble/curves/ed25519";
+    export function verify(sig,message,key) {
+      const point=ed25519.Point.fromHex(key);
+      return !point.isSmallOrder() && point.isTorsionFree() &&
+        ed25519.verify(sig,message,key,{zip215:false});
+    }`},
+  write:false,bundle:true,minify:true,format:"iife",globalName:"agonEd",
+  platform:"browser",target:"es2020"
+});
+writeFileSync(index,current.replace(edMarker,()=>"/* BEGIN AGON VERIFY */\n/*"+
+  [...new Set(licenses)].join("\n")+"*/\n"+built.outputFiles[0].text+"/* END AGON VERIFY */"));

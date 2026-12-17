@@ -1,5 +1,7 @@
 # AGON
 
+[Judge intelligence and release review](docs/JUDGE-INTELLIGENCE.md) · Run `npm run review` before each milestone.
+
 **Your strategy plays on.** Build three rules, face a rival on the same market window, then change one decision and replay the result.
 
 Open [index.html](index.html) locally or serve the project with `python -m http.server 8080`. No wallet or install is needed for practice. A 90-second market window plays in nine seconds. The match log stays in the browser.
@@ -10,11 +12,11 @@ Open [index.html](index.html) locally or serve the project with `python -m http.
 
 ## What works
 
-- Three preset rivals, 120 historical windows and five simulated positions.
+- Three preset rivals, one recorded MagicBlock opening window, 120 Binance windows and five simulated positions.
 - Ordered rules, automatic rebalancing, visible actions and same-window rematches.
 - Zero simulated trading costs. No deposits, payouts or real orders.
 
-The historical candles come from [Binance public data](https://github.com/binance/binance-public-data). Rankings describe simulated outcomes only.
+The opening practice duel uses seven snapshots of five recorded MagicBlock prices. The other historical candles come from [Binance public data](https://github.com/binance/binance-public-data). Rankings describe simulated outcomes only.
 
 ## Development
 
@@ -56,3 +58,9 @@ Under **MagicBlock devnet · Inspect recorded duels**, choose **Basket A**, **B*
 ## Devnet signing package
 
 After building the program, run `python deploy/test_loader.py` to exercise the loader with a disposable LiteSVM payer. Build a wallet-specific local package with `node deploy/pack.cjs PUBLIC_ADDRESS ../AGON-Devnet`. See [desktop and mobile signing instructions](deploy/README.md). Never pass a private key. The generated folder contains the public wallet address and should stay outside the repository.
+
+## Sign a practice invitation
+
+Open Challenge in Phantom and select Sign an invitation. Review the three public rules before signing. The link contains the rule code, public key and signature in the URL fragment. Compare the displayed wallet address to the sender you expect. An invitation is reusable and can be forwarded. It proves approval of these rules only. There is no control over copies, asset transfer, exclusive authorship, timestamp or verified win. Short codes stay unsigned.
+
+Run `node devnet/embed.cjs` to refresh embedded data and the local Ed25519 verifier. The opening practice window reuses the integer scorer in devnet/verify.cjs. The verifier bundles @noble/curves with esbuild. Licenses ship in the page. A signed link needs a compatible version of this page.

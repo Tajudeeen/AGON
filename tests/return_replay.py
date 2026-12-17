@@ -17,6 +17,7 @@ with sync_playwright() as pw:
             page.locator('select').nth(3).select_option('0')
             page.locator('select').nth(5).select_option('3')
         else:
+            page.evaluate("idx=0;setup()")  # Pin the original Binance draw fixture.
             page.locator('select').nth(1).select_option('2')
         window_id = page.evaluate('idx')
         challenger = page.evaluate('mine')

@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test tests/*.test.cjs",
     "capture": "node devnet/capture.cjs",
-    "verify": "node devnet/verify.cjs"
+    "verify": "node devnet/verify.cjs",
+    "review": "node tests/review.cjs"
   },
   "repository": {
     "type": "git",
@@ -20,7 +21,9 @@
   "homepage": "https://github.com/Tajudeeen/AGON#readme",
   "dependencies": {
     "@magicblock-labs/ephemeral-rollups-sdk": "0.20.1",
-    "@solana/web3.js": "1.98.4"
+    "@noble/curves": "1.9.7",
+    "@solana/web3.js": "1.98.4",
+    "esbuild": "0.25.12"
   },
   "private": true
 }
