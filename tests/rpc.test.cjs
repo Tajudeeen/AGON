@@ -64,3 +64,25 @@ test('outage gives a bounded wait and preflight errors stay visible',async()=>{
  assert.equal((await g.fetch('sendTransaction')).error.code,-32002);
  assert.equal(g.calls.length,2);
 });
+test('one shared read covers public verification and rent, never wallet inputs or signed bytes',async()=>{
+ const pid='program',address='3Z2Zw8Vyyx5wTrAxFs5vF7XbTvRbAQJ1ttQbTJXbeaws';
+ const browser=new Function('location','pid',src+'; return devnetTransport')({protocol:'https:'},pid);
+ const urls=[],direct=[];
+ const t=browser(()=>{},async(url,opt)=>{
+  if(url.includes('onrender.com')){
+   urls.push(url);assert.equal(opt.body,undefined);
+   return Response.json({slot:10,asOf:Date.now(),genesis,accounts:[1,2].map(()=>({data:['AA==','base64']})),rents:[515000,535600]});
+  }
+  const {method,id}=JSON.parse(opt.body);direct.push(method);
+  return Response.json({jsonrpc:'2.0',id,result:method==='getGenesisHash'?genesis:1});
+ });
+ const call=async(method,params=[])=>(await (await t('',{body:JSON.stringify({method,params,id:1})})).json()).result;
+ assert.equal(await call('getGenesisHash'),genesis);
+ assert.equal((await call('getMultipleAccounts',[[pid,address],{commitment:'finalized'}])).context.slot,10);
+ assert.equal(await call('getMinimumBalanceForRentExemption',[72]),515000);
+ assert.equal(await call('getMinimumBalanceForRentExemption',[80]),535600);
+ await call('getMultipleAccounts',[['player',address],{commitment:'finalized'}]);
+ await call('getLatestBlockhash');await call('sendTransaction',['signed']);
+ assert.deepEqual(direct,['getGenesisHash','getMultipleAccounts','getLatestBlockhash','sendTransaction']);
+ assert.equal(urls.length,1);
+});

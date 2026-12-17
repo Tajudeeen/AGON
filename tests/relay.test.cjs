@@ -20,3 +20,16 @@ test('gallery rejects arbitrary queries and all submissions',async t=>{
   assert.equal((await fetch(base+'/gallery?method=sendTransaction')).status,404);
   assert.deepEqual(await (await fetch(base+'/gallery')).json(),{rows:[]});
 });
+test('preflight exposes only fixed reads, coalesces concurrent requests and expires',async t=>{
+ let now=1,calls=0;
+ const prepare=gallery(async()=>{if(++calls>1)throw Error('busy');return {asOf:now,slot:7}},()=>now,20000);
+ const s=server(()=>{},prepare);
+ await new Promise(ok=>s.listen(0,'127.0.0.1',ok));t.after(()=>s.close());
+ const url='http://127.0.0.1:'+s.address().port+'/preflight';
+ for(const r of await Promise.all(Array.from({length:8},()=>fetch(url))))assert.equal((await r.json()).slot,7);
+ assert.equal(calls,1);
+ assert.equal((await fetch(url+'?wallet=abc')).status,404);
+ assert.equal((await fetch(url,{method:'POST'})).status,404);
+ now+=21000;
+ assert.equal((await fetch(url)).status,503);
+});

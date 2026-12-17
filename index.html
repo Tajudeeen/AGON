@@ -1230,6 +1230,33 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         const routes=['https://api.devnet.solana.com','https://solana-devnet.gateway.tatum.io']
           .map(url=>({url,ready:0,verified:0}));
         const cache=new Map();
+        let shared=null,skipUntil=0;
+        async function publicRead(body){
+          if(typeof location==='undefined'||location.protocol!=='https:'||now()<skipUntil)return;
+          const pair=body.method==='getMultipleAccounts'&&body.params?.[0]?.length===2&&
+            body.params[0][0]===pid&&body.params[0][1]==='3Z2Zw8Vyyx5wTrAxFs5vF7XbTvRbAQJ1ttQbTJXbeaws'&&
+            body.params[1]?.commitment==='finalized'&&!body.params[1]?.dataSlice&&!body.params[1]?.minContextSlot;
+          const rent=body.method==='getMinimumBalanceForRentExemption'?[72,80].indexOf(body.params[0]):-1;
+          if(!pair&&rent<0&&body.method!=='getGenesisHash')return;
+          if(!shared||Math.abs(now()-shared.asOf)>=20000){
+            const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),13500);
+            try{
+              const r=await request('https://agon-gallery.onrender.com/preflight',{
+                credentials:'omit',redirect:'error',cache:'no-store',signal:abort.signal});
+              if(!r.ok)throw Error();
+              const data=await r.json();
+              if(data.genesis!==genesis||!Number.isSafeInteger(data.slot)||!Number.isSafeInteger(data.asOf)||
+                Math.abs(now()-data.asOf)>20000||data.accounts?.length!==2||
+                !data.accounts.every(a=>a?.data?.[1]==='base64'&&a.data[0].length<70000)||
+                data.rents?.length!==2||!data.rents.every(n=>Number.isSafeInteger(n)&&n>0&&n<=5000000))throw Error();
+              shared=data;
+            }catch{shared=null;skipUntil=now()+30000;return}finally{clearTimeout(timer)}
+          }
+          // connect() still verifies loader, address and SHA-256 before any wallet access.
+          if(pair)return response(body.id,{context:{slot:shared.slot},value:shared.accounts});
+          if(rent>=0)return response(body.id,shared.rents[rent]);
+          return response(body.id,genesis);
+        }
         let current=0,queue=Promise.resolve();
         function response(id,result){
           return new Response(JSON.stringify({jsonrpc:'2.0',id,result}),{headers:{'Content-Type':'application/json'}});
@@ -1254,6 +1281,8 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           }finally{clearTimeout(timer)}
         }
         async function perform(body){
+          const fixed=await publicRead(body);
+          if(fixed)return fixed;
           const write=body.method==='sendTransaction',started=now();
           let reason='unavailable';
           for(let n=0;n<5;n++){
@@ -1290,8 +1319,11 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           }
           const seconds=Math.ceil((Math.min(...routes.map(r=>r.ready))-now())/1000);
           if(!Number.isFinite(seconds))throw Error('Devnet identity check failed. No transaction sent.');
-          throw Error('Both devnet connections are '+(reason==='rate limit'?'rate limited':'unavailable')+
-            '. Retry in '+Math.max(1,seconds)+'s. Practice still works.');
+          const step=({getGenesisHash:'Network check',getMultipleAccounts:'Account check',
+            getLatestBlockhash:'Transaction preparation',getSignatureStatuses:'Confirmation',
+            getMinimumBalanceForRentExemption:'Rent estimate'})[body.method]||'Devnet request';
+          throw Error(step+' paused. '+(reason==='rate limit'?'The last request was rate limited.':'No connection available.')+
+            ' Retry in '+Math.max(1,seconds)+'s. Practice still works.');
         }
         const transport=(_,options)=>{
           const body=JSON.parse(options.body);
@@ -1299,7 +1331,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           queue=work.catch(()=>{});
           return work;
         };
-        transport.clear=()=>cache.clear();
+        transport.clear=()=>{cache.clear();shared=null};
         return transport;
       }
       // END AGON RPC

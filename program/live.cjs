@@ -22,6 +22,16 @@ function verifyProgram(p,d){
  assert(d&&!d.executable&&d.owner.equals(loader)&&d.data.readUInt32LE()===3&&
    hash(d.data.subarray(45,45+40136))===digest&&!d.data.subarray(45+40136).some(Boolean),'V10 required');
 }
+// MagicBlock can expose the raw executable directly under Loader V4.
+function verifyRegion(p,d){
+ if(p?.owner.equals(new PublicKey('LoaderV411111111111111111111111111111111111'))){
+  assert(p.executable&&p.data.length===40136&&hash(p.data)===digest,'incorrect ER executable');
+  assert(d&&!d.executable&&d.owner.equals(loader)&&d.data.readUInt32LE()===3&&
+    d.data.subarray(45,45+40136).equals(p.data)&&!d.data.subarray(45+40136).some(Boolean),'incorrect ER program data');
+  return;
+ }
+ verifyProgram(p,d);
+}
 function snapshot(result){
  const {context,value:[clock,...accounts]}=result;
  assert(clock?.data.length===40&&accounts.length===8,'incomplete checkpoint');
@@ -40,7 +50,7 @@ async function prepare(base,er,input,nonce=randomBytes(32)){
  const {creator,holder,rules:defense}=inspect(programId,strategy,title,s,t);
  assert(!player.equals(creator)&&!player.equals(holder),'use an independent challenger');
  const {value:[ep,ed,hydra]}=await er.getMultipleAccountsInfoAndContext([programId,data,ER_HYDRA],'confirmed');
- verifyProgram(ep,ed);
+ verifyRegion(ep,ed);
  assert(hydra?.executable,'scheduler unavailable');
  const health=snapshot(await er.getMultipleAccountsInfoAndContext([SYSVAR_CLOCK_PUBKEY,...feeds],'confirmed'));
  health.accounts.forEach((a,i)=>decode(a,i,health.now,feeds));
@@ -122,4 +132,4 @@ async function duel({base,er,player,operator,strategy,title,rules,validator,inte
  assert(record.final,'return pending, inspect receipt');
  await persist();return record;
 }
-module.exports={prepare,duel,verifyProgram,signAndSend,snapshot};
+module.exports={verifyRegion,prepare,duel,verifyProgram,signAndSend,snapshot};

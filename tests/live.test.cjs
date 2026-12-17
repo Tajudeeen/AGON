@@ -58,3 +58,13 @@ test('cross-day gate rejects one wallet, changed rules or early rematch',()=>{
  for(const change of [{match:'1'},{player:'A'},{player:'B'},{start:87399},{strategyHash:'other'}])
   assert.throws(()=>distinct(first,{...later,...change}));
 });
+test('regional Loader V4 mirror must match both the pinned binary and program data',()=>{
+ const {verifyRegion}=require('../program/live.cjs');
+ const [,d]=binary('v10');
+ const p={executable:true,owner:new PublicKey('LoaderV411111111111111111111111111111111111'),data:Buffer.from(d.data.subarray(45))};
+ verifyRegion(p,d);
+ assert.throws(()=>verifyProgram(p,d));
+ assert.throws(()=>verifyRegion(p,binary('v9')[1]));
+ p.data[30]^=1;
+ assert.throws(()=>verifyRegion(p,d));
+});
