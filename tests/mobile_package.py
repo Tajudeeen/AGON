@@ -46,6 +46,26 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
               catch(e){if(!e.message.includes('changed'))throw e}
               if(!equal(approval(tx,k.publicKey,hash).serializeMessage(),message))throw Error('plan mutated');
             }
+            // Exercise submit itself. No packet from an incomplete or mutated batch may escape.
+            payer=k.publicKey; config=cfg; current=routes.length-1; routes[current].verified=true;
+            rpc.getLatestBlockhash=async()=>({blockhash:hash});
+            let sends=0;
+            rpc.sendRawTransaction=async packet=>{
+              if(!w.Transaction.from(packet).verifySignatures())throw Error('invalid broadcast');
+              sends++;
+              return 'mock-signature';
+            };
+            rpc.getSignatureStatuses=async()=>({value:[{confirmationStatus:'confirmed'}]});
+            provider={publicKey:k.publicKey,signTransaction:async r=>{r.sign(k);return r},
+              signAllTransactions:async requests=>{
+                requests[1].recentBlockhash=k.publicKey.toBase58();
+                return Promise.all(requests.map(provider.signTransaction));
+              }};
+            try{await submit(txs.slice(1,3),'Mock batch'); throw Error('accepted mutated batch')}
+            catch(e){if(!e.message.includes('changed'))throw e}
+            if(sends!==0)throw Error('partial broadcast');
+            await submit([txs[1]],'Mock retry');
+            if(sends!==1)throw Error('retry failed');
             return txs.length;
         }""")==14
         browser.close()

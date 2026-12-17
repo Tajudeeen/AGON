@@ -44,3 +44,13 @@ The two early paths passed the second-level timestamp check at all seven checkpo
 An exact 1,500-slot interval rejected substitute observations but also voided both recorded paths at the first 15-second checkpoint. Asia's first observation was one slot late. Europe's first was ten slots early and the next was already late. Idealized exact-slot controls settled. The sparse client sample cannot establish what an on-rollup cranker could observe in every slot.
 
 **Decision:** Keep both timing variants experimental. Before ranked play, establish a single independently verifiable observation per checkpoint, available to retries without caller selection. Test a retained, authenticated feed update or a canonical rollup snapshot under actual scheduling delays. Never substitute the next price. Public deployment remains paused.
+
+### Retained observations, offline experiment
+
+Run `node devnet/receipts.cjs` to replay the original recordings. The two fixed strategies use the same five prices at each checkpoint. The verifier pins a match ID, start, region, recorder key, rules, feeds and schedule. Only the 150 ms probe qualifies. It must leave between 150 and 250 ms after the scheduled second starts and return within that second. Each feed must carry that second's timestamp. There are no replacement reads. A missing checkpoint voids the experimental round.
+
+The recorder signs raw account reports with an ephemeral Ed25519 key after capture. Within the same directory a second conflicting write fails. Replay verifies all seven receipts and increasing slots without calling an RPC. Each run generates a fresh key so compare balances, not receipt hashes across runs. The original recording yields a defender win in Asia and a challenger win in Europe. Selecting the region after the match could change the result.
+
+This tests retry consistency under one trusted recorder. The recorder can lie about timing or sign conflicting histories elsewhere. Local files can be deleted. The current Solana program neither consumes these signatures nor enforces a unique observation. Keep ranked play disabled until an authenticated source or canonical rollup record binds the observation independently of the recorder and settlement caller.
+
+The follow-up read-only run on 17 December 2026 used the schedule above. Run `node devnet/receipts.cjs devnet/receipt-samples.json` and `node devnet/availability.cjs devnet/receipt-samples.json`. All 14 scheduled reads qualified across two regions. The 650 ms alternatives differed at all 14 checkpoints but the challenger won both paths in both regions this time. Two recorded windows cannot establish a reliability rate.
