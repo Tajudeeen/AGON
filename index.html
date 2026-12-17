@@ -415,6 +415,17 @@
     #review .go {min-width:0;width:100%;font-size:14px;margin:10px 0 18px;padding:13px 8px}
     #review input {min-width:0;flex:1;font:14px monospace;border:none;background:#100f19;color:white;padding:12px 6px}
     #review .row {gap:6px;margin-top:5px}
+    #titleDemo {border-top:1px solid #ffffff24;max-width:600px}
+    #titleDemo summary {color:#ceb4ff}
+    #titleDemo code {font:12px monospace;overflow-wrap:anywhere;min-width:0;text-align:right}
+    #titleDemo .row {padding:9px 0;border-bottom:1px solid #ffffff20}
+    #titleSteps {display:flex;gap:5px;margin-bottom:12px}
+    #titleSteps button {min-width:0;flex:1;padding:12px 0}
+    #titleSteps button[aria-pressed=true] {background:#ddf87a;color:#15111d}
+    .medal {display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(105deg,#392952,#191623);margin:14px 0}
+    .medal svg {width:80px}
+    .medal h3 {font-size:24px;margin:5px 0}
+    #fixedRules {font:14px monospace;color:#ddf87a}
     #source {display:block;font: bold 13px monospace;border:0;background:none;color:#e2fb79;padding:5px 0;text-decoration:underline;text-underline-offset:4px}
     #source[hidden], [hidden] {display:none!important}
     #issuer, #signedNotice {font:13px/1.5 monospace;overflow-wrap:anywhere;color:#cfafff;margin:10px 0}
@@ -426,7 +437,18 @@
       .foot {gap:9px;padding:8px 0}
       .foot .go {min-width:0}
       #status p {font-size:13px}
-      #source {min-height:36px}
+      #titleDemo {border-top:1px solid #ffffff24;max-width:600px}
+    #titleDemo summary {color:#ceb4ff}
+    #titleDemo code {font:12px monospace;overflow-wrap:anywhere;min-width:0;text-align:right}
+    #titleDemo .row {padding:9px 0;border-bottom:1px solid #ffffff20}
+    #titleSteps {display:flex;gap:5px;margin-bottom:12px}
+    #titleSteps button {min-width:0;flex:1;padding:12px 0}
+    #titleSteps button[aria-pressed=true] {background:#ddf87a;color:#15111d}
+    .medal {display:flex;align-items:center;gap:16px;padding:16px;background:linear-gradient(105deg,#392952,#191623);margin:14px 0}
+    .medal svg {width:80px}
+    .medal h3 {font-size:24px;margin:5px 0}
+    #fixedRules {font:14px monospace;color:#ddf87a}
+    #source {min-height:36px}
       .side {height:157px}
     }
     #status .row {flex-wrap:wrap}
@@ -497,6 +519,35 @@
       </div>
       <small>Capture SHA-256</small>
       <p id="receipt" style="overflow-wrap: anywhere; font: 12px monospace"></p>
+    </details>
+    <details id="devProbe" hidden>
+      <summary style="color:#ddf87a">Test these rules on Solana devnet</summary>
+      <p>Simulate publishing the rival’s rules and opening a challenge with yours. Both rule sets go to the public devnet RPC. No signing, saved accounts or match settlement.</p>
+      <button id="probeButton">Simulate opening</button>
+      <p id="probeResult" role="status"></p>
+      <a style="color:#ceb4ff" href="https://explorer.solana.com/address/Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV?cluster=devnet" target="_blank" rel="noopener">View deployed program ↗</a>
+    </details>
+    <details id="titleDemo">
+      <summary>Who controls a strategy? · Local transfer replay</summary>
+      <p>Follow one strategy through three wallets. The holder chooses its crest. The creator and the rules stay fixed.</p>
+      <div class="medal">
+        <svg viewBox="0 0 100 110" aria-hidden="true">
+          <path d="M50 3 96 25 90 80 50 107 10 80 4 25Z" fill="#282039" stroke="#b797f6" stroke-width="2"/>
+          <path id="crestArt" fill="#def984" fill-rule="evenodd"/>
+        </svg>
+        <div><small>LiteSVM · sample title</small>
+          <h3 id="crestName"></h3>
+          <div id="fixedRules"></div>
+        </div>
+      </div>
+      <div id="titleSteps" role="group" aria-label="Title history"></div>
+      <div aria-live="polite">
+        <p id="titleEvent"></p>
+        <div class="row"><small>Creator</small><code id="authorKey"></code></div>
+        <div class="row"><small>Holder</small><code id="holderKey"></code></div>
+      </div>
+      <p>Two local matches reproduced all 584 bytes each. The second used the same prices with the test clock advanced one day. No public transfer or live settlement.</p>
+      <button id="playTitle">Face these rules in practice →</button>
     </details>
     <details>
       <summary>How the arena works</summary>
@@ -751,7 +802,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     async function readInvite() {
       if(!location.hash.startsWith("#duel="))return;
       const token=location.hash.slice(6);
-      const controls=[...document.querySelectorAll("#go,#swap,#openCode,#grid select,nav button")];
+      const controls=[...document.querySelectorAll("#go,#swap,#openCode,#playTitle,#grid select,nav button")];
       controls.forEach(b=>b.disabled=true);
       try {
         verifiedInvite=await checkInvite(token);
@@ -980,7 +1031,27 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       inspectRound(captures.findIndex(r=>r.checkedBytes));
       el("replays").scrollIntoView({block:"start"});
     }
+    let probeVersion=0;
+    el("probeButton").onclick=async()=>{
+      const version=++probeVersion, output=el("probeResult");
+      const rules=[...mine],defense=[...rivals[enemy][1]];
+      el("probeButton").disabled=true;
+      output.textContent="Checking the strategy and challenge accounts…";
+      try{
+        const res=await fetch("/simulate",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({defense,rules})});
+        const report=await res.json();
+        if(!res.ok||!report.simulationOnly||!Number.isSafeInteger(report.slot)||
+          encodeRules(report.rules)!==encodeRules(rules)||encodeRules(report.defense)!==encodeRules(defense))throw Error();
+        if(version===probeVersion)output.textContent="Simulation passed at slot "+report.slot+
+          ". Both accounts matched. Your rules "+encodeRules(rules)+" · Rival "+encodeRules(defense)+". Nothing was saved.";
+      }catch{
+        if(version===probeVersion)output.textContent="Could not verify both accounts. Try again in a moment.";
+      }finally{el("probeButton").disabled=false}
+    };
     function setup() {
+      probeVersion++;
+      el("probeResult").textContent="";
       el("source").hidden=idx!==recordedId;
       el("source").textContent="MagicBlock · Recorded prices ↗";
       showIssuer();
@@ -1083,6 +1154,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     function run() {
       if (busy) return;
       busy = true;
+      el("playTitle").disabled = true;
       el("openCode").disabled = true;
       el("swap").disabled = true;
       let pair = [
@@ -1150,6 +1222,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         if (i === 6) {
           clearInterval(timer);
           busy = false;
+          el("playTitle").disabled = false;
           el("openCode").disabled = false;
           let d = pair[0].points[6] - pair[1].points[6],
             msg = resultLabel(d, names);
@@ -1297,6 +1370,46 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     window.addEventListener("hashchange",()=>{
       if (location.hash.startsWith("#duel=") || verifiedInvite) location.reload();
     });
+    /* BEGIN TITLE EXAMPLE */ const titleExample={"strategy":"EU81ED3zmzyxp72uA2wYMu3sR4pJLULnQbLKtsJysoET","title":"E1Zj1smJ7LEy64Vdv4RXM2J142v86GLVjR3REY4NsTFh","timeline":[{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","crest":"Wolf","revision":0},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"9P5opHauX2DeQcmXb2KrFGnPaR7URT92FMu7G2hG9Xuq","crest":"Wolf","revision":1},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"9P5opHauX2DeQcmXb2KrFGnPaR7URT92FMu7G2hG9Xuq","crest":"Owl","revision":2},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"G7UseQYnAWzNT13WK8FZhsL8UnQSm9JjoSATLxvhZnhC","crest":"Owl","revision":3},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"G7UseQYnAWzNT13WK8FZhsL8UnQSm9JjoSATLxvhZnhC","crest":"Stag","revision":4}],"rounds":[{"challenger":"6yLt7c85p5JrrTSUZPF9EZzGXN6B8pJH213jbEMztNRj","address":"DxJ9uhUqbM59AkSjHTtmdaBxWDHHSBKjLQitBVu7Q92z","winner":"challenger","shift":0},{"challenger":"E4CMgsNKHgCNiL5pJq4m5BioEsodNWthRxnm6pihfE78","address":"A8NxLgNJmQ9Eue429mRZuL6EWYB5zNFXyhCpyok3d1n8","winner":"challenger","shift":86400}]}; /* END TITLE EXAMPLE */
+    const art={
+      Wolf:"M18 28 41 40 50 37 60 40 82 28 75 61 50 87 25 61Z M29 49 43 54 43 60Z M71 49 57 54 57 60Z M43 69 57 69 50 76Z",
+      Owl:"M18 30 50 42 82 30 77 68 50 86 23 68Z M25 44 45 50 38 62 29 57Z M75 44 55 50 62 62 71 57Z M45 61 55 61 50 72Z",
+      Stag:"M16 21 23 35 33 39 30 22 39 45 50 51 61 45 70 22 67 39 77 35 84 21 80 41 65 48 59 56 80 51 64 65 56 84 44 84 36 65 20 51 41 56 35 48 20 41Z M41 60 48 63 46 68Z M59 60 52 63 54 68Z"
+    };
+    const events=[
+      "The creator issues the title with a wolf crest.",
+      "The second wallet accepts the title. The creator can no longer edit the crest.",
+      "The holder chooses an owl. A transfer using the previous revision fails.",
+      "At 45 seconds the third wallet accepts. The open duel continues unchanged.",
+      "The new holder chooses a stag. Both challengers faced the same rules."
+    ];
+    const sampleRules=titleExample.timeline[0].rules;
+    el("fixedRules").textContent=encodeRules(sampleRules);
+    function titleStep(i){
+      const item=titleExample.timeline[i];
+      el("crestName").textContent=item.crest+" · "+(i+1)+"/5";
+      el("crestArt").setAttribute("d",art[item.crest]);
+      el("titleEvent").textContent=events[i];
+      el("authorKey").textContent=item.creator;
+      el("holderKey").textContent=item.holder;
+      [...el("titleSteps").children].forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+    }
+    ["Issue","Pass","Owl","Pass","Stag"].forEach((label,i)=>{
+      const b=document.createElement("button");
+      b.textContent=label;
+      b.setAttribute("aria-label","Step "+(i+1)+". "+events[i]);
+      b.onclick=()=>titleStep(i);
+      el("titleSteps").append(b);
+    });
+    titleStep(0);
+    el("playTitle").onclick=()=>{
+      if(busy)return;
+      rivals[3]=["Echo",[...sampleRules]];
+      enemy=3;
+      idx=recordedId;
+      setup();
+      el("heading").scrollIntoView({block:"start"});
+    };
     readInvite();
   </script>
 </html>

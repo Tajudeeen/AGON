@@ -80,3 +80,10 @@ const built = require("esbuild").buildSync({
 });
 writeFileSync(index,current.replace(edMarker,()=>"/* BEGIN AGON VERIFY */\n/*"+
   [...new Set(licenses)].join("\n")+"*/\n"+built.outputFiles[0].text+"/* END AGON VERIFY */"));
+
+const titleMarker = /\/\* BEGIN TITLE EXAMPLE \*\/[\s\S]*?\/\* END TITLE EXAMPLE \*\//;
+const page = readFileSync(index,"utf8");
+if(!titleMarker.test(page)) throw Error("Missing local title marker");
+const example = require("../program/title_review.cjs").review(require("../program/local-titles.json"));
+writeFileSync(index,page.replace(titleMarker,()=>"/* BEGIN TITLE EXAMPLE */ const titleExample="+
+  JSON.stringify(example)+"; /* END TITLE EXAMPLE */"));

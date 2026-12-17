@@ -9,8 +9,12 @@ function agonLoader(web3) {
   function instruction(keys,data) {
     return new TransactionInstruction({programId:loader,keys,data:Uint8Array.from(data)});
   }
+  // Only this exact v3 rebuild shares the old address namespace.
+  const legacy='2287b93e405e58336d78340a5e70674b7ac553dae5f8beb2d59b79a155d044e5';
+  const replacement='fa24f483afd04e29001c67dcd8f61ef114aab1d331c64bca49e7613177790f23';
+  const seedFor=digest=>'agon1-'+(digest===replacement?legacy:digest).slice(0,24);
   async function plan(payer, bytes, digest, rent) {
-    const seed = "agon1-"+digest.slice(0,24);
+    const seed = seedFor(digest);
     const bufferSeed = "b-"+seed;
     const program = await PublicKey.createWithSeed(payer, seed, loader);
     const buffer = await PublicKey.createWithSeed(payer, bufferSeed, loader);
@@ -33,7 +37,25 @@ function agonLoader(web3) {
       instruction([account(payer,true,true),account(data,true),account(program,true),
         account(buffer,true),account(SYSVAR_RENT_PUBKEY),account(SYSVAR_CLOCK_PUBKEY),
         account(SystemProgram.programId),authority],[...u32(2),...u64(bytes.length)]));
-    return {program,buffer,data,init,writes,finish};
+    // Authenticate the complete legacy payload, then prove that two short writes
+    // alone transform it into the exact replacement. Deploy in the same transaction.
+    async function repair(upload){
+      if(digest!==replacement||upload.length!==10208)return null;
+      const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),
+        x=>x.toString(16).padStart(2,'0')).join('');
+      const patched=Uint8Array.from(upload);
+      if(await sha(patched)!==legacy)return null;
+      const tx=new Transaction();
+      for(const [start,end] of [[24,96],[10096,10104]]){
+        const part=bytes.slice(start,end);
+        patched.set(part,start);
+        tx.add(instruction([account(buffer,true),authority],
+          [...u32(1),...u32(start),...u64(part.length),...part]));
+      }
+      if(await sha(patched)!==replacement)throw Error('Unexpected sBPF migration. Stopped.');
+      return tx.add(...finish.instructions);
+    }
+    return {program,buffer,data,init,writes,finish,repair};
   }
   // Each approval gets a fresh copy. Never pass the resumable plan to a wallet.
   function approval(tx,payer,blockhash) {
@@ -58,6 +80,6 @@ function agonLoader(web3) {
       throw Error("Unexpected packet encoding. This batch was stopped.");
     return packet;
   }
-  return {loader,plan,approval,verifiedPacket};
+  return {loader,plan,seedFor,approval,verifiedPacket};
 }
 if(typeof module!=='undefined')module.exports=agonLoader;

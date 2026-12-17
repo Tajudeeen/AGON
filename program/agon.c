@@ -1,4 +1,4 @@
-// AGON v1. Solana aligned loader ABI. No CPI, custody or user-provided prices.
+// Solana aligned loader ABI. Only the isolated draw build invokes a VRF program.
 typedef unsigned char u8;
 typedef unsigned long long u64;
 typedef long long i64;
@@ -19,11 +19,21 @@ typedef struct {
     Side side[2];
     u64 prices[7][5],last_ts[5];
     i64 previous[5];
+#ifdef AGON_HYDRA
+    u64 crank[4];
+#ifdef AGON_DRAW
+    u8 entropy[32],basket[8];
+#endif
+#endif
 #ifdef AGON_SLOT_LOCK
     u64 start_slot;
 #endif
 } Match;
-#ifdef AGON_SLOT_LOCK
+#ifdef AGON_DRAW
+_Static_assert(sizeof(Match)==656,"draw match layout");
+#elif defined(AGON_HYDRA)
+_Static_assert(sizeof(Match)==616,"scheduled title match layout");
+#elif defined(AGON_SLOT_LOCK)
 _Static_assert(sizeof(Match)==592,"slot experiment layout");
 #else
 _Static_assert(sizeof(Match)==584,"match layout");
@@ -56,10 +66,33 @@ FN void init(Side *s,u8 *rules){
     s->value=s->peak=1000000000000ULL;
     for(int j=0;j<5;j++)s->position[j]=200000000000ULL;
 }
+#ifdef AGON_TITLES
+#include "titles.h"
+#endif
+#ifdef AGON_HYDRA
+#include "trigger.h"
+#endif
+#ifdef AGON_DRAW
+#include "draw.h"
+#endif
 u64 entrypoint(u8 *input){
     u64 n=*(u64*)input;
+#ifdef AGON_DRAW
+    CHECK(n==2||n==3||n==4||n==10||n==8,1);
+#elif defined(AGON_HYDRA)
+    CHECK(n==3||n==4||n==5||n==8,1);
+#elif defined(AGON_TITLES)
+    CHECK(n==3||n==4||n==5||n==7,1);
+#else
     CHECK(n==2||n==4||n==7,1);
+#endif
+#ifdef AGON_DRAW
+    Account *a[10]={0};
+#elif defined(AGON_HYDRA)
+    Account *a[8]={0};
+#else
     Account *a[7]={0};
+#endif
     u8 *ptr=input+8;
     for(int j=0;j<n;j++){
         Account *acc=(Account*)ptr;
@@ -69,13 +102,40 @@ u64 entrypoint(u8 *input){
     }
     u64 len=*(u64*)ptr;
     u8 *ix=ptr+8;
+#ifdef AGON_DRAW
+    CHECK((n==2&&len==2)||(n==3&&(len==4||len==10||len==72))||(n==4&&len==10)||
+          (n==10&&len==36)||(n==8&&len==2),3);
+#elif defined(AGON_HYDRA)
+    CHECK((n==3&&(len==4||len==10))||(n==4&&len==10)||
+          (n==5&&len==36)||(n==8&&len==2),3);
+#elif defined(AGON_TITLES)
+    CHECK((n==3&&(len==4||len==10))||(n==4&&len==10)||
+          (n==5&&len==4)||(n==7&&len==2),3);
+#else
     CHECK(len==2||len==4,3);
+#endif
     u8 *program=ix+len;
     // The program id follows the instruction without alignment padding.
     u64 program_id[4];
     for(int i=0;i<4;i++)program_id[i]=word(program+8*i);
+#ifdef AGON_DRAW
+    if(len==72)return consume_draw(a,ix,program_id);
+#endif
     Account *out=a[0];
     CHECK(out->writable&&equal(out->owner,program_id)&&!out->executable,4);
+#ifdef AGON_TITLES
+#ifdef AGON_DRAW
+    if(n==2){
+        CHECK(out->len==sizeof(Match)&&ix[0]==6&&!ix[1],69);
+        CHECK(clock_key(a[1]->key)&&clock_owner(a[1]->owner)&&a[1]->len==40,8);
+        Match *waiting=(Match*)out->data;
+        CHECK(waiting->state==4&&word(a[1]->data+32)>=waiting->start+120,69);
+        waiting->state=3;
+        return 0;
+    }
+#endif
+    if(n<5)return title_instruction(a,n,ix,len,program_id);
+#else
     if(n==2){ // publish [strategy, creator]
         CHECK(len==4&&ix[0]==0&&out->len==64&&a[1]->signer&&out->signer,5);
         CHECK(!out->data[0]&&valid(ix+1),6);
@@ -84,16 +144,35 @@ u64 entrypoint(u8 *input){
         copy((u64*)(out->data+8),a[1]->key);
         return 0;
     }
+#endif
     CHECK(out->len==sizeof(Match),7);
     Match *m=(Match*)out->data;
-    Account *clock=n==4?a[3]:a[1];
+#ifdef AGON_DRAW
+    int opening=n==10;
+#elif defined(AGON_TITLES)
+    int opening=n==5;
+#else
+    int opening=n==4;
+#endif
+    Account *clock=opening?a[3]:a[1];
     CHECK(clock_key(clock->key)&&clock_owner(clock->owner)&&clock->len==40,8);
     u64 now=word(clock->data+32);
     CHECK(now>0&&now<0x8000000000000000ULL,9);
-    if(n==4){ // open [match, strategy, challenger, clock]
+    if(opening){ // open [match, strategy, challenger, clock]
         Account *s=a[1];
+#ifdef AGON_HYDRA
+        CHECK(ix[0]==1&&valid(ix+1)&&out->signer&&a[2]->signer&&!m->state,10);
+        for(int i=0;i<4;i++)m->crank[i]=word(ix+4+8*i);
+        CHECK(m->crank[0]|m->crank[1]|m->crank[2]|m->crank[3],30);
+#else
         CHECK(len==4&&ix[0]==1&&valid(ix+1)&&out->signer&&a[2]->signer&&!m->state,10);
+#endif
+#ifdef AGON_TITLES
+        CHECK(paired(s,a[4],program_id),11);
+        CHECK(!equal((u64*)(a[4]->data+40),a[2]->key),28);
+#else
         CHECK(equal(s->owner,program_id)&&s->len==64&&s->data[0]==1,11);
+#endif
         CHECK(!equal((u64*)(s->data+8),a[2]->key),12);
         copy(m->strategy,s->key);copy(m->challenger,a[2]->key);
         m->state=1;m->start=now;
@@ -102,9 +181,16 @@ u64 entrypoint(u8 *input){
         CHECK(m->start_slot<=~0ULL-9000,23);
 #endif
         init(&m->side[0],s->data+1);init(&m->side[1],ix+1);
+#ifdef AGON_DRAW
+        m->state=4;
+        return request_draw(a,program_id);
+#endif
         return 0;
     }
-    // Tick [match, clock, BTC, ETH, SOL, XRP, DOGE].
+    // Tick [match, clock, BTC, ETH, SOL, XRP, DOGE, optional instructions sysvar].
+#ifdef AGON_HYDRA
+    CHECK(triggered(a,m->crank,program_id),31);
+#endif
 #ifdef AGON_PULSE
     // Local recurring instruction. Never accept the indexed v1 path in this build.
     CHECK(len==2&&ix[0]==3&&ix[1]==1,13);
@@ -127,7 +213,11 @@ u64 entrypoint(u8 *input){
     CHECK(now>=due,14);
 #endif
     if(now>due+5){m->state=3;return 0;}
+#ifdef AGON_DRAW
+    for(int k=0;k<5;k++)CHECK(chosen(m->basket[k],a[2+k]->key),15);
+#else
     CHECK(feed0(a[2]->key)&&feed1(a[3]->key)&&feed2(a[4]->key)&&feed3(a[5]->key)&&feed4(a[6]->key),15);
+#endif
     i64 q[5],sum=0;int hi=0,lo=0,old=0;
     for(int j=0;j<5;j++){
         Account *f=a[j+2];

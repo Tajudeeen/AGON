@@ -31,6 +31,18 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             const w=solanaWeb3, k=w.Keypair.generate(), hash=w.Keypair.generate().publicKey.toBase58();
             const bytes=new Uint8Array(await (await fetch('agon.so')).arrayBuffer());
             const cfg=await plan(k.publicKey,bytes,AGON.sha,{buffer:100,program:100});
+            const v7=Uint8Array.from(bytes), header=new DataView(v7.buffer);
+            for(const i of [24,80,88,10096])header.setBigUint64(i,120n,true);
+            header.setUint32(48,0,true);
+            header.setUint32(68,5,true);
+            const patch=await cfg.repair(v7);
+            if(!patch||patch.instructions.length!==4)throw Error("migration missing");
+            const repair=approval(patch,k.publicKey,hash);
+            const expected=Uint8Array.from(repair.serializeMessage());
+            repair.sign(k);
+            if(verifiedPacket(expected,repair).length>1232)throw Error("oversize repair");
+            v7[900]^=1;
+            if(await cfg.repair(v7))throw Error("unexpected patch");
             const txs=[cfg.init,...cfg.writes.map(w=>w.tx),cfg.finish];
             for(const tx of txs){
               const r=approval(tx,k.publicKey,hash), message=Uint8Array.from(r.serializeMessage());
@@ -66,6 +78,29 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             if(sends!==0)throw Error('partial broadcast');
             await submit([txs[1]],'Mock retry');
             if(sends!==1)throw Error('retry failed');
+            // Restore the original legacy image and emulate the loader's account changes.
+            v7[900]^=1;
+            programBytes=bytes;
+            const B=k.publicKey.toBuffer().constructor;
+            const buf=B.alloc(37+v7.length);
+            buf.set([1,0,0,0,1]);buf.set(k.publicKey.toBytes(),5);buf.set(v7,37);
+            const program=B.alloc(36),data=B.alloc(45+bytes.length);
+            program[0]=2;program.set(cfg.data.toBytes(),4);
+            data[0]=3;data[12]=1;data.set(k.publicKey.toBytes(),13);data.set(bytes,45);
+            rpc.getMultipleAccountsInfo=async()=>sends===1?
+              [null,null,{owner:loader,data:buf},null]:
+              [{owner:loader,executable:true,data:program},{owner:loader,data},null,null];
+            provider.signTransaction=async r=>{r.sign(k);buf[100]^=1;return r};
+            try{await deploy();throw Error("accepted changed upload")}
+            catch(e){if(!e.message.includes("Upload changed"))throw e}
+            if(sends!==1)throw Error("broadcast after change");
+            buf[100]^=1;
+            provider.signTransaction=async r=>{
+              if(!equal(expected,r.serializeMessage()))throw Error("wrong repair");
+              r.sign(k);return r;
+            };
+            await deploy();
+            if(sends!==2||!(await inspect()).done)throw Error("repair incomplete");
             return txs.length;
         }""")==14
         browser.close()

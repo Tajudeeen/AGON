@@ -7,6 +7,7 @@ from solders.keypair import Keypair
 from solders.transaction import Transaction
 from solders.transaction_metadata import FailedTransactionMetadata
 
+import sys
 vm=LiteSVM()
 payer=Keypair()
 vm.airdrop(payer.pubkey(),2_000_000_000)
@@ -14,7 +15,7 @@ path=Path(__file__).parent
 binary=(path/'../program/agon.so').read_bytes()
 fixture=json.loads(subprocess.check_output(['node',str(path/'fixture.cjs'),str(payer.pubkey()),
     str(vm.latest_blockhash()),str(vm.minimum_balance_for_rent_exemption(37+len(binary))),
-    str(vm.minimum_balance_for_rent_exemption(36))]))
+    str(vm.minimum_balance_for_rent_exemption(36)),*sys.argv[1:]]))
 for i,encoded in enumerate(fixture['messages']):
     tx=Transaction.from_bytes(base64.b64decode(encoded))
     tx.sign([payer],vm.latest_blockhash())

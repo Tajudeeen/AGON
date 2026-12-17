@@ -5,6 +5,10 @@ async function pack(){
  const payer=new web3.PublicKey(process.argv[2]);
  const bytes=fs.readFileSync(path.join(__dirname,'../program/agon.so'));
  const sha=require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ // Do not create a signing page for a stale V7 binary left on disk.
+ if(bytes.length<120||bytes.readUInt32LE(48)!==3||bytes.readUInt32LE(68)!==1||
+    bytes.readBigUInt64LE(24)!==1n<<32n||bytes.readBigUInt64LE(80)!==1n<<32n)
+   throw Error('Expected the AGON sBPF v3 build. Rebuild program/agon.so before packaging.');
  const {program}=await plan(payer,bytes,sha,{buffer:1,program:1});
  const folder=path.resolve(process.argv[3]);
  const mobile=process.argv[4]==='--mobile';

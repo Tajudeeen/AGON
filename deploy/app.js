@@ -1,7 +1,7 @@
 'use strict';
 const ui=id=>document.getElementById(id);
 const {Connection,PublicKey}=solanaWeb3;
-const {loader,plan}=agonLoader(solanaWeb3);
+const {loader,plan,seedFor,approval,verifiedPacket}=agonLoader(solanaWeb3);
 const rpc=new Connection('https://api.devnet.solana.com','confirmed');
 const payer=new PublicKey(AGON.wallet);
 const equal=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
@@ -32,9 +32,10 @@ async function inspect(){
  if(b)requireOK(b.owner.equals(loader)&&b.data.length===37+programBytes.length&&
   b.data.readUInt32LE(0)===1&&b.data[4]===1&&equal(b.data.slice(5,37),payer.toBytes()),
   'Buffer owner, authority or length mismatch.');
+ const repair=b?await config.repair(b.data.slice(37)):null;
  const missing=config.writes.filter(w=>!b||!equal(b.data.slice(37+w.offset,37+w.offset+w.part.length),w.part));
- ui('progress').value=b?13-missing.length:0;
- return {missing,buffer:b};
+ ui('progress').value=repair?13:b?13-missing.length:0;
+ return {repair,missing,buffer:b};
 }
 function link(kind,key){
  const a=document.createElement('a'),li=document.createElement('li');
@@ -59,27 +60,37 @@ async function prepare(wallet){
  requireOK(config.program.toBase58()===AGON.program,'Program address mismatch.');
  const state=await inspect();if(state.done)return;
  const balance=await rpc.getBalance(payer);
- const count=state.missing.length+(state.buffer?1:2);
+ const count=state.repair?1:state.missing.length+(state.buffer?1:2);
  const estimate=data+program+count*5000-(state.buffer?.lamports||0);
- ui('estimate').textContent=fmt(estimate)+' remaining · '+count+' transactions · Balance '+fmt(balance);
+ ui('estimate').textContent=fmt(estimate)+' remaining · '+count+(count===1?' transaction':' transactions')+' · Balance '+fmt(balance);
  requireOK(balance>=estimate,'Insufficient devnet SOL.');
  ui('go').hidden=false;
+ if(state.repair){
+   if(ui('mode'))ui('mode').hidden=true;
+   statusText('Verified V7 upload. One transaction updates the sBPF headers and deploys at the same address. Your wallet retains upgrade authority.');
+   return;
+ }
  statusText('Wallet and binary matched. Review the transactions in your extension.');
 }
-async function submit(txs,label){
+async function submit(txs,label,repair=false){
  await check();
  const fresh=await rpc.getLatestBlockhash();
- for(const tx of txs){tx.recentBlockhash=fresh.blockhash;tx.feePayer=payer}
- const messages=txs.map(t=>Uint8Array.from(t.serializeMessage()));
+ const requests=txs.map(tx=>approval(tx,payer,fresh.blockhash));
+ const messages=requests.map(t=>Uint8Array.from(t.serializeMessage()));
  statusText(label+' · Review in your wallet.');
- const signed=txs.length>1&&provider.signAllTransactions?
-  await provider.signAllTransactions(txs):[await provider.signTransaction(txs[0])];
+ const signed=requests.length>1?
+  await provider.signAllTransactions(requests):[await provider.signTransaction(requests[0])];
  requireOK(signed.length===txs.length,'Incomplete signatures.');
- for(let i=0;i<signed.length;i++){
-  const tx=signed[i];
-  requireOK(equal(messages[i],tx.serializeMessage())&&tx.verifySignatures(),'Unexpected wallet message or invalid signature.');
+ const packets=messages.map((message,i)=>verifiedPacket(message,signed[i]));
+ for(let i=0;i<packets.length;i++){
   statusText(label+' · Confirming '+(i+1)+' of '+signed.length);
-  const signature=await rpc.sendRawTransaction(tx.serialize(),{preflightCommitment:'confirmed',maxRetries:3});
+  if(repair)requireOK((await inspect()).repair,'Upload changed while signing. Stopped.');
+  if(txs[i]===config.finish){
+    const state=await inspect();
+    requireOK(state.buffer&&!state.missing.length,'Program upload did not verify.');
+  }
+  requireOK(provider.publicKey?.equals(payer),'Wallet changed.');
+  const signature=await rpc.sendRawTransaction(packets[i],{preflightCommitment:'confirmed',maxRetries:3});
   link('tx',signature);
   const res=await rpc.confirmTransaction({...fresh,signature},'confirmed');
   requireOK(!res.value.err,'Transaction failed. Inspect the explorer receipt.');
@@ -88,6 +99,11 @@ async function submit(txs,label){
 }
 async function deploy(){
  let s=await inspect();if(s.done)return;
+ if(s.repair){
+   await submit([s.repair],'Repair sBPF headers and deploy',true);
+   requireOK((await inspect()).done,'Deployment confirmation pending.');
+   return;
+ }
  if(!s.buffer)await submit([config.init],'Create upload buffer');
  s=await inspect();
  requireOK(s.buffer,'Buffer not visible yet. Reconnect to retry.');
@@ -104,7 +120,13 @@ function bind(id,action){
   document.querySelectorAll('button').forEach(b=>b.disabled=true);
   ui('go').hidden=true;
   statusText('Checking devnet…');
-  try{await action()}catch(e){statusText(e.message+' Reconnect to check progress.')}
+  try{await action()}catch(e){
+    const details=[e.message,...(e.logs||[])].join(' ');
+    if(/sbpf_version|unsupported sbpf/i.test(details)){
+      statusText('Devnet rejected the executable version. Stop here and keep the upload buffer. Retrying the same file cannot fix this.');
+      return;
+    }
+    statusText(e.message+' Reconnect to check progress.')}
   finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
  };
 }

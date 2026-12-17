@@ -1,6 +1,6 @@
 # AGON v1 · local Solana program
 
-The C program runs as an SBF v0 executable in LiteSVM. No public deployment or network transactions are required. The account model uses new signer accounts created with SystemProgram and owned by AGON. There is no transfer of real portfolio assets.
+The C program runs as an sBPF v3 executable in LiteSVM. No public deployment or network transactions are required. The account model uses new signer accounts created with SystemProgram and owned by AGON. There is no transfer of real portfolio assets.
 
 ## Reproduce
 
@@ -85,7 +85,7 @@ The model binds the program, queue, match, strategy, creator, challenger, ordere
 
 The three samples use fixed inputs 0, 1 and 2 in separate test runs, with dummy identities and a recorded price window. The local signer flag, pending request map and clock are test inputs. They cannot establish that a real oracle signed, that a request persisted across restarts or that players committed before these prices were recorded. Do not pass this simulator a wallet key. The v1 Solana program still uses five fixed feeds.
 
-A future program needs a persistent request account, signed opening, real VRF invocation, scoped callback verification by the Solana runtime, a trusted clock, and support for the selected feed addresses in every checkpoint. The current deployment package cannot run that version.
+The separate draw rehearsal below exercises scoped callbacks locally. Public VRF fulfillment is outstanding. The current deployment package cannot run that version.
 
 - [MagicBlock VRF quickstart](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/quickstart)
 - [Callback validation](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/best-practices)
@@ -130,3 +130,68 @@ node devnet/availability.cjs devnet/schedule-samples.json
 ```
 
 The slot experiment builds `agon_slot.so` with a separate 592-byte match layout. It records the opening slot and accepts only that slot plus 1,500 slots per checkpoint. The opening tick must occur in the opening slot. The next call after a missed slot makes the match void. No rolling forward and no fallback to an indexed instruction. This is a test of one timing policy. It does not prevent inconsistent updates within one slot or demonstrate live Hydra execution. Neither experimental program is in the signing package.
+
+## Transferable strategy title experiment
+
+The separate `--titles` build creates an AGON program account representing control of a single published strategy version. The holder can choose a crest and transfer that control to a consenting recipient. The holder cannot change the rules or take credit for authorship. Copying rules produces a different account pair. This is a custom game right. It has no SPL mint, trading rights, portfolio assets, or payout.
+
+Run inside this directory after installing the dependencies above.
+
+```sh
+python build.py --titles
+python test_titles.py
+node title_review.cjs
+```
+
+The executable is `agon_titles.so`. Leave the original deployment package on its existing binary. The title format needs a distinct program deployment and a compatible client. Never substitute the title binary into the existing wallet package.
+
+| Account | Layout in bytes | Changes |
+| --- | --- | --- |
+| Strategy | 0 version 2, 1–3 rules, 4–7 padding, 8–39 creator, 40–71 title address | Immutable after issuance |
+| Title | 0 version 1, 1 crest, 2–7 padding, 8–39 strategy address, 40–71 holder, 72–79 revision (little endian) | Holder-authorized changes |
+| Match | Original 584-byte indexed format | References the strategy and challenger. Never awards a win to a wallet based on current ownership. |
+
+Publishing requires the creator and both account keypairs. The program checks owners and reciprocal references. Each title update includes the expected revision. Transfers also require the recipient's signature. Opening reads both records and refuses the creator or current holder as challenger. This check applies only at opening. Players can control other wallets, and transfers during play do not rewrite the match. Every checkpoint needs only the original match and clock/feed accounts.
+
+The test runs actual signed transactions in LiteSVM with throwaway keys, using the unsigned JS client. It transfers the title at the 45-second checkpoint. A second challenger uses the same recorded prices, shifting the test clock and oracle timestamps by 86,400 seconds. This tests reuse under a synthetic time shift. It cannot prove elapsed-day availability, independent price selection, scheduling or public settlement.
+
+To replace the checked-in local example, run `python test_titles.py --export` and then `node ../devnet/embed.cjs`. This generates new public test identities. The review script checks links and reconstructs both final match accounts against the original price recording. The saved example contains account snapshots only. Run the VM test to exercise the signature checks.
+
+## Scheduled title integration in LiteSVM
+
+Run `python program/test_integration.py` from the repository root. It builds a separate `agon_titles_hydra.so` using `--titles --pulse` and a test-only Hydra stand-in. Do not deploy either of these binaries. The four older program layouts are unchanged.
+
+1. The [scheduled client](scheduled_titles.cjs) derives a sponsor-bound ephemeral crank from the match. The opening fixes the strategy, challenger, start time, both rule sets and a 32-byte expected crank following the 584-byte result. Title and strategy accounts are read at opening only.
+2. The offline VM harness consumes the eight-account schedule template directly. The separate SDK preflight uses mocked RPC responses to check a confirmed delegation record, expected validator and 616-byte layout. It checks the supplied ER opening, start window and budget. It cannot delegate accounts itself.
+3. The real AGON handler reads the instructions sysvar. It checks the previous ephemeral Hydra trigger, the pinned crank and the full final AGON action. It requires the top-level instruction to match this program, data and eight account metas. This relies on the program making no CPIs. Revisit the guard before adding CPI or additional scheduled actions. See [MagicBlock crank implementation](https://docs.magicblock.gg/pages/tools/crank/implementation).
+4. A [test double](mock_hydra.c) runs under the Hydra ID in the isolated VM only. It checks the encoded template against the following instruction and enforces a simulated slot and finite cursor. The fixture injects the create payload into the VM. No public Hydra binary, crank funding, activation, reward or cancellation executes here.
+5. Two challenges run concurrently with recorded prices held between observations. One misses second 30 and advances at 31. A consensual title transfer at second 45 leaves both matches untouched. The other misses seconds 45 through 50 and goes void at 51. The healthy match settles at 90. A separate calculation checks 584 bytes, and the client checks the appended crank against the sponsor and match. The SDK prepares commit-and-undelegate instructions for each terminal account. No exit transaction is sent.
+
+### Remaining public integration work
+
+The client provides the crank at opening. Public ranked play would require a program-authorized sponsor, canonical crank derivation and creation enforced by the program, real delegation and return of AGON-owned state, actual rent and fee checks, and a start time synchronized with ER readiness. The current start clock runs from opening. A slow delegation could miss the first checkpoint. The simulated one-second interval assumes 100 slots per second. A pinned crank does not prove one unique within-second price or solve the timing reversal documented in [the timing study](../devnet/STATUS.md). Keep this experimental pending live evidence and an authenticated observation policy.
+
+## Random draw and scheduled match rehearsal
+
+Run `python program/test_integration.py` from the repository root. The second run builds `agon_draw.so` and uses local test doubles for MagicBlock VRF and Hydra. The draw build is bound to a test identity. It is excluded from V8 deployment.
+
+The opening stores both rule sets and requests randomness through a signed CPI using the base queue layout of ephemeral-vrf-sdk 0.20.1. The callback requires the scoped signer PDA and the same match key. It records 32 bytes of entropy and five distinct catalog indices in the 656-byte match. The v3 sampler uses rejection sampling directly on the callback bytes. Exhaustion voids the round. A missing callback can be expired at 120 seconds. The scheduler can only advance the selected feeds in the recorded order.
+
+The single-entry test queue uses fixed entropy. Its output tests signer enforcement, routing and scoring only. The test replays seven observations from the eight-feed archive, compares all 35 selected prices and recomputes both balances. The live handoff still needs an authorized delegation path, enough time between fulfillment and the first checkpoint, public scheduling and public commitment of the verified result. The existing 616-byte exit client must not be used for this variant.
+
+The draw exit verifier in `draw_exit.cjs` compares all 656 bytes against the original opening, retained callback entropy and recorded eight-feed tape. Only a matching settled result yields unsigned cancel and commit-and-undelegate instructions. The test changes eight fields individually and checks rejection. This verifies consistency given trusted inputs. It cannot authenticate the source of an offline recording, commit voids or demonstrate public undelegation.
+
+### Fixed-basket handoff rehearsal
+
+Run `node --test tests/handoff.test.cjs`. This uses mock RPC snapshots and a
+recorded market capture. For a JSON opening, `handoff(opening, validator)`
+checks the initial 584 bytes in plan(), checks delegation and ER readiness
+in enter(), then uses the existing indexed keeper for checkpoints. For a
+scored match, exit() verifies replay before preparing an unsigned commit.
+Call confirm() after submission to verify finalized ownership, removal of
+the delegation record and byte-for-byte restoration. A pending return
+can be checked again without resending the commit.
+
+V8 lacks owner-side delegation and return handlers. The innerOnly instruction
+is for CPI planning only. Do not submit it directly. A compatible owner
+program and a live round trip remain required before enabling this in the UI.

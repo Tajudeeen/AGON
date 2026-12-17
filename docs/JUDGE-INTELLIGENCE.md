@@ -20,7 +20,7 @@ Open the public build on a clean phone-sized screen. For the first 30 seconds ig
 | Review role | Question to try to disprove | Current finding | Evidence that changes the verdict |
 | --- | --- | --- | --- |
 | Protocol engineer | What breaks if MagicBlock disappears? | Partial. Opening practice reads 35 archived MagicBlock prices. A saved copy still works offline. | A public match receipt ties a real MagicBlock operation to an outcome. Show the failure path when the required update is missing. |
-| Ownership reviewer | Can I exercise a right another wallet cannot? | Partial for attribution. A sender signs a ruleset. There is no player-held game asset. | Identify the asset and its holder. Demonstrate an authorized action, reject a second wallet and preserve the creator record across transfer if supported. Never imply ownership of the five coins. |
+| Ownership reviewer | Can I exercise a right another wallet cannot? | Local authorization demonstrated in the separate title build. The holder can change the crest and transfer control. Public ownership remains untested. | Identify the asset and its holder. Demonstrate an authorized action, reject a second wallet and preserve the creator record across transfer if supported. Never imply ownership of the five coins. |
 | Game designer | Why change one rule after losing? | Partial. The result names the first different action. It need not be the reason for the loss. | Observe five new players. Count voluntary edits, completed rematches and unsolicited challenges separately. Record exact counts and failed attempts. |
 | Mobile reviewer | Can I start without instructions? | Layout demonstrated at 360 × 780. Human comprehension untested. | Time unaided first play on real phones. Ask players to identify historical prices and simulated balances before revealing the answer. Test rejection and cancellation in Phantom. |
 | Security reviewer | Can a caller choose a later price, forge attribution or replay a different result? | Altered invitations fail offline. A trusted recorder can still equivocate. | Reject disputed or missing checkpoints on the deployed path. Recompute both scores from pinned receipts and include a failed attempt. |
@@ -39,5 +39,13 @@ Open the public build on a clean phone-sized screen. For the first 30 seconds ig
 | Date and scope | Evidence | Decision |
 | --- | --- | --- |
 | 17 Dec · practice | Start button ends at 499 px on a 780 px screen. Both original portfolios match at six intervals. Two fresh browser contexts accept a disposable wallet's invitation after the creator closes. An altered ruleset fails verification. | Ship practice. Hold asset ownership, real Phantom compatibility, live integration, cross-day settlement and ranked fairness claims. |
+| 17 Dec · local title build | Three wallets, two consensual transfers, stale revision and former holder rejected. Two challenger accounts replay to 584 bytes each. The second uses a clock shift and repeated prices. | Local control demonstrated. Hold public ownership and cross-day claims. |
+| 17 Dec · scheduled title integration | The compiled program checked the crank and rejected direct calls. Two local duels shared one title. One settled and one went void. The scheduler and delegation responses were simulated. | Allow local integration claims only. Public delegation, price uniqueness and ER execution remain open. |
 
-Next priority when deployment resumes is the two-wallet authorization test and a publicly inspectable MagicBlock operation in the same duel. No real deposits, prizes or automatic deployment are part of this review.
+Run the [title VM test](../program/README.md#transferable-strategy-title-experiment) separately to exercise authorization. The automated browser review displays saved states.
+
+Next priority when deployment resumes is a public two-wallet authorization test and a publicly inspectable MagicBlock operation in the same duel. No real deposits, prizes or automatic deployment are part of this review.
+
+### 17 December · recovery and draw update
+
+Devnet simulation accepted the fixed-basket v3 repair. No deployment receipt exists for this simulation. In LiteSVM a scoped PDA callback selected five feeds, and scheduled execution matched all 35 readings and both scores. The test double supplied the entropy. Keep live randomness, delegation and on-chain completion claims closed until a public match has linked receipts.

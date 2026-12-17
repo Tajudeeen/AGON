@@ -57,4 +57,4 @@ function result(info,programId) {
     start:b.readBigUInt64LE(72),
     prices:Array.from({length:7},(_,i)=>feeds.map((_,j)=>b.readBigUInt64LE(224+40*i+8*j)))};
 }
-module.exports={publish,challenge,checkpoint,result};
+module.exports={publish,challenge,checkpoint,result,allocate,validate};

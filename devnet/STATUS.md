@@ -54,3 +54,9 @@ The recorder signs raw account reports with an ephemeral Ed25519 key after captu
 This tests retry consistency under one trusted recorder. The recorder can lie about timing or sign conflicting histories elsewhere. Local files can be deleted. The current Solana program neither consumes these signatures nor enforces a unique observation. Keep ranked play disabled until an authenticated source or canonical rollup record binds the observation independently of the recorder and settlement caller.
 
 The follow-up read-only run on 17 December 2026 used the schedule above. Run `node devnet/receipts.cjs devnet/receipt-samples.json` and `node devnet/availability.cjs devnet/receipt-samples.json`. All 14 scheduled reads qualified across two regions. The 650 ms alternatives differed at all 14 checkpoints but the challenger won both paths in both regions this time. Two recorded windows cannot establish a reliability rate.
+
+### 17 December · public fixed-basket v1
+
+The V8 repair finalized at slot 534047838. Unsigned RPC simulation accepted publication and a distinct challenger at 534050783. Self-challenge returned custom error 12 at 534050911. The local mobile preview independently validated edited rules at 534050961.
+
+The five base-layer price accounts were delegation-program owned at slot 534050969. Appending the first checkpoint to the simulation failed at instruction 5 with custom error 16 (invalid oracle account). Reproduce using `node -e "require('./devnet/duel_probe.cjs').probe([7,12,1],[21,8,1],{tick:true}).then(console.log)"`. Preserve the owner check. Keep actual match creation disabled until execution on the appropriate rollup and return of the match are demonstrated.

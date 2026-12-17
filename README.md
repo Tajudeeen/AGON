@@ -8,7 +8,7 @@ Open [index.html](index.html) locally or serve the project with `python -m http.
 
 ## Solana program
 
-[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. Public devnet deployment, delegation, VRF and scheduled execution remain open.
+[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. The fixed-basket build is deployed on devnet. Live delegation, VRF and scheduled execution remain open.
 
 ## What works
 
@@ -25,7 +25,7 @@ The opening practice duel uses seven snapshots of five recorded MagicBlock price
 - Run `python tests/test.py` with Python Playwright and Chromium installed.
 - Run `python devnet/probe.py` for a read-only Solana and MagicBlock connectivity check.
 
-The devnet gate remains open. A creator must disconnect, two different wallets must challenge the same stored strategy on separate days, and both outcomes must replay exactly. There is no deployed AGON program, mint, VRF draw or on-chain scheduler yet.
+The devnet gate remains open. A creator must disconnect, two different wallets must challenge the same stored strategy on separate days, and both outcomes must replay exactly. The fixed-basket deployment does not include minting, VRF or on-chain scheduling.
 
 ## Play against a friend’s rules
 
@@ -64,3 +64,19 @@ After building the program, run `python deploy/test_loader.py` to exercise the l
 Open Challenge in Phantom and select Sign an invitation. Review the three public rules before signing. The link contains the rule code, public key and signature in the URL fragment. Compare the displayed wallet address to the sender you expect. An invitation is reusable and can be forwarded. It proves approval of these rules only. There is no control over copies, asset transfer, exclusive authorship, timestamp or verified win. Short codes stay unsigned.
 
 Run `node devnet/embed.cjs` to refresh embedded data and the local Ed25519 verifier. The opening practice window reuses the integer scorer in devnet/verify.cjs. The verifier bundles @noble/curves with esbuild. Licenses ship in the page. A signed link needs a compatible version of this page.
+
+## Local title replay
+
+Open **Who controls a strategy?** below the arena. Step through the transfers, compare creator and holder, then choose **Face these rules in practice**. This example replays a [separate LiteSVM build](program/README.md#transferable-strategy-title-experiment). No wallet action occurs in the viewer. Signed invitation links do not issue titles.
+
+## Local MagicBlock scheduling rehearsal
+
+Run `python program/test_integration.py` after installing [the program dependencies](program/README.md). The [scheduled title experiment](program/README.md#scheduled-title-integration-in-litesvm) combines the ownership program, Hydra instruction format and recorded MagicBlock prices in LiteSVM. It uses a local trigger simulator. Public delegation and automation remain unverified.
+
+## Check the deployed opening
+
+[Fixed-basket devnet deployment](https://explorer.solana.com/tx/twKAdB2J755ezaDWaH2m7mm6pXfPhDumCMiqTa3s3ekDamzCt6y6JR3wqhJCYt7Lf8pwA3XQm8tDMjK1Bh94wzN?cluster=devnet)
+
+Run `node devnet/preview.cjs` and visit http://127.0.0.1:8744. Choose **Test these rules on Solana devnet** below the rule editor. The local server submits an unsigned simulation of publication, temporary challenger funding and match opening. It checks the returned account owners, links, rules and initial state. The deployment wallet is a public fee-payer placeholder. No signature is requested. Simulated accounts disappear immediately. This does not demonstrate independent signers or cross-day reuse.
+
+Run `node devnet/duel_probe.cjs` for a command-line check or `python tests/devnet_preview.py` for the browser test. Both require public devnet RPC access.

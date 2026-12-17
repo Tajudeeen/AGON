@@ -13,8 +13,13 @@ function hydraPlan(options) {
   const {crank,seed}=crankAddress(sponsor,match);
   const plan=schedule(options);
   const tick=plan.instruction;
+  if(options.drawFeeds){
+    if(!options.verifyTrigger||options.drawFeeds.length!==5)throw Error("invalid draw layout");
+    tick.keys.splice(2,5,...options.drawFeeds.map(k=>meta(k,false)));
+  }
+  if(options.verifyTrigger)tick.keys.push(meta(SYSVAR_INSTRUCTIONS_PUBKEY,false));
   const fixed=[programId,crank,ER_HYDRA,MAGIC_PROGRAM_ID,EPHEMERAL_VAULT_ID,
-    SYSVAR_INSTRUCTIONS_PUBKEY,...tick.keys.map(k=>k.pubkey)].map(k=>k.toBase58());
+    ...(options.verifyTrigger?[]:[SYSVAR_INSTRUCTIONS_PUBKEY]),...tick.keys.map(k=>k.pubkey)].map(k=>k.toBase58());
   if(new Set(fixed).size!==fixed.length || tick.keys.some(k=>k.isSigner))
     throw Error("conflicting scheduled metas");
   for(const key of [sponsor,authority,cranker]){

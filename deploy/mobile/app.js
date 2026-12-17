@@ -1,7 +1,7 @@
 'use strict';
 const ui=id=>document.getElementById(id);
 const {Connection,PublicKey}=solanaWeb3;
-const {loader,plan,approval,verifiedPacket}=agonLoader(solanaWeb3);
+const {loader,plan,seedFor,approval,verifiedPacket}=agonLoader(solanaWeb3);
 const devnet='EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const routes=['https://solana-devnet.gateway.tatum.io',...(AGON.relay?[location.origin+'/rpc']:[]),'https://api.devnet.solana.com'].map(url=>({url,ready:0,verified:false}));
 const pause=ms=>new Promise(ok=>setTimeout(ok,ms));
@@ -104,9 +104,10 @@ async function inspect(){
  if(b)requireOK(b.owner.equals(loader)&&b.data.length===37+programBytes.length&&
   b.data.readUInt32LE(0)===1&&b.data[4]===1&&equal(b.data.slice(5,37),payer.toBytes()),
   'Buffer owner, authority or length mismatch.');
+ const repair=b?await config.repair(b.data.slice(37)):null;
  const missing=config.writes.filter(w=>!b||!equal(b.data.slice(37+w.offset,37+w.offset+w.part.length),w.part));
- ui('progress').value=b?13-missing.length:0;
- return {missing,buffer:b,balance:wallet?.lamports||0};
+ ui('progress').value=repair?13:b?13-missing.length:0;
+ return {repair,missing,buffer:b,balance:wallet?.lamports||0};
 }
 function link(kind,key){
  const a=document.createElement('a'),li=document.createElement('li');
@@ -120,7 +121,7 @@ async function prepare(wallet){
  requireOK(provider?.connect&&provider?.signTransaction,'Open this link inside Phantom.');
  await provider.connect();
  payer=new PublicKey(provider.publicKey.toString());
- requireOK((await PublicKey.createWithSeed(payer,'agon1-'+AGON.sha.slice(0,24),loader)).toBase58()===AGON.program,'Switch to the required wallet and reconnect.');
+ requireOK((await PublicKey.createWithSeed(payer,seedFor(AGON.sha),loader)).toBase58()===AGON.program,'Switch to the required wallet and reconnect.');
  ui('wallet').textContent=payer.toBase58();
  await check();
  const response=await fetch('agon.so',{cache:'no-store'});
@@ -136,15 +137,20 @@ async function prepare(wallet){
  requireOK(config.program.toBase58()===AGON.program,'Program address mismatch.');
  const state=await inspect();if(state.done)return;
  const balance=state.balance;
- const count=state.missing.length+(state.buffer?1:2);
+ const count=state.repair?1:state.missing.length+(state.buffer?1:2);
  const estimate=data+program+count*5000-(state.buffer?.lamports||0);
- ui('estimate').textContent=fmt(estimate)+' remaining · '+count+' transactions · Balance '+fmt(balance);
+ ui('estimate').textContent=fmt(estimate)+' remaining · '+count+(count===1?' transaction':' transactions')+' · Balance '+fmt(balance);
  requireOK(balance>=estimate,'Insufficient devnet SOL.');
  ui('mode').hidden=!provider.signAllTransactions;
  ui('go').hidden=false;
+ if(state.repair){
+   if(ui('mode'))ui('mode').hidden=true;
+   statusText('Verified V7 upload. One transaction updates the sBPF headers and deploys at the same address. Your wallet retains upgrade authority.');
+   return;
+ }
  statusText('Wallet and program matched. Review the requests in Phantom. Keep this page open.');
 }
-async function submit(txs,label){
+async function submit(txs,label,repair=false){
  await check();
  await reserve(1+txs.length*2);
  const fresh=await rpc.getLatestBlockhash();
@@ -157,6 +163,7 @@ async function submit(txs,label){
  const packets=messages.map((message,i)=>verifiedPacket(message,signed[i]));
  for(let i=0;i<packets.length;i++){
   statusText(label+' · Confirming '+(i+1)+' of '+signed.length);
+  if(repair)requireOK((await inspect()).repair,'Upload changed while signing. Stopped.');
   if(txs[i]===config.finish){
     const state=await inspect();
     requireOK(state.buffer&&!state.missing.length,'Program upload did not verify.');
@@ -181,6 +188,11 @@ async function deploy(){
    try{await check()}catch(e){current=0;await check()}
  }
  let s=await inspect();if(s.done)return;
+ if(s.repair){
+   await submit([s.repair],'Repair sBPF headers and deploy',true);
+   requireOK((await inspect()).done,'Deployment confirmation pending.');
+   return;
+ }
  if(!s.buffer)await submit([config.init],'Create upload buffer');
  s=await inspect();
  requireOK(s.buffer,'Buffer not visible yet. Reconnect to retry.');
@@ -197,12 +209,18 @@ function bind(id,action){
   document.querySelectorAll('button').forEach(b=>b.disabled=true);
   ui('go').hidden=true;
   statusText('Checking devnet…');
-  try{await action()}catch(e){const message=e.message||'Request cancelled.';ui('small').checked=true;statusText(message.includes('connections are busy')?message:message+' Reconnect to check confirmed progress.')}
+  try{await action()}catch(e){
+    const details=[e.message,...(e.logs||[])].join(' ');
+    if(/sbpf_version|unsupported sbpf/i.test(details)){
+      statusText('Devnet rejected the executable version. Stop here and keep the upload buffer. Retrying the same file cannot fix this.');
+      return;
+    }
+    const message=e.message||'Request cancelled.';ui('small').checked=true;statusText(message.includes('connections are busy')?message:message+' Reconnect to check confirmed progress.')}
   finally{document.querySelectorAll('button').forEach(b=>b.disabled=false)}
  };
 }
 function injected(){return window.phantom?.solana || (window.solana?.isPhantom?window.solana:null)}
-const base=location.origin+'/?v=7';
+const base=location.origin+'/?v=8';
 ui('open').href='https://phantom.com/ul/browse/'+encodeURIComponent(base)+'?ref='+encodeURIComponent(location.origin);
 function detect(){
  const present=!!injected();
