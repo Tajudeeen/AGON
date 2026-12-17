@@ -16,9 +16,11 @@ async function snapshot(){
   const results=await rpc.getProgramAccounts(pid,{filters:[{dataSize:72},{memcmp:{offset:0,bytes:'3'}}]});
   const keys=results.slice(0,40).flatMap(x=>[x.pubkey,new PublicKey(x.account.data.subarray(40))]);
   const {value:[p,d,...accounts],context}=await rpc.getMultipleAccountsInfoAndContext([pid,data,...keys],'finalized');
+  const length=d?.data.subarray(45+39816,45+40136).some(Boolean)?40136:39816;
+  const expected=length===40136?'1d8fbf24843873a66c30a84824a4ec4ac21a40b96d10a788be57fd49175d0a09':digest;
   if(!p?.executable||!p.owner.equals(loader)||!p.data.subarray(4).equals(data.toBuffer())||
-     !d?.owner.equals(loader)||d.data.readUInt32LE()!==3||d.data.subarray(45+39816).some(Boolean)||
-     createHash('sha256').update(d.data.subarray(45,45+39816)).digest('hex')!==digest)throw Error('version');
+     !d?.owner.equals(loader)||d.data.readUInt32LE()!==3||d.data.subarray(45+length).some(Boolean)||
+     createHash('sha256').update(d.data.subarray(45,45+length)).digest('hex')!==expected)throw Error('version');
   const rows=[];
   for(let i=0;i<keys.length;i+=2){
     const [s,t]=accounts.slice(i,i+2);
@@ -26,7 +28,7 @@ async function snapshot(){
     inspect(pid,keys[i],keys[i+1],s,t);
     rows.push([String(keys[i]),String(keys[i+1]),s.data.toString('base64'),t.data.toString('base64')]);
   }
-  return {digest,slot:context.slot,asOf:Date.now(),rows};
+  return {digest:expected,slot:context.slot,asOf:Date.now(),rows};
 }
 function gallery(read=snapshot,now=Date.now){
   let last,pending,next=0;

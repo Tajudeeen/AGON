@@ -1,5 +1,11 @@
 # AGON
 
+[Play AGON](https://play-agon.onrender.com) · [Latest release and evidence](docs/RELEASE.md) · [Demo and user testing](docs/SUBMISSION.md)
+
+**Practice is available.** The on-chain V9 program rejects the newer oracle layout. The V10 upgrade candidate passed local replay and still requires wallet approval.
+
+![Practice arena](docs/AGON-start.png) ![Duel](docs/AGON-duel.png)
+
 [V9 release rehearsal and outstanding live checks](docs/V9-RELEASE.md)
 
 [Judge intelligence and release review](docs/JUDGE-INTELLIGENCE.md) · Run `npm run review` before each milestone.
@@ -83,9 +89,9 @@ Run `node devnet/preview.cjs` and visit http://127.0.0.1:8744. Choose **Test the
 
 Run `node devnet/duel_probe.cjs` for a command-line check or `python tests/devnet_preview.py` for the browser test. Both require public devnet RPC access.
 
-## V9 devnet strategy gallery
+## Devnet strategy gallery
 
-Use **Strategy gallery** to browse public strategies or review three rules for publication. The gallery checks the finalized program binary before wallet access. Publishing creates one strategy and one title with devnet SOL. A loaded strategy plays in recorded practice mode. Live challenges and title transfers are not enabled in this interface.
+Use **Strategy gallery** to browse public strategies or review three rules for publication. The gallery checks the finalized program binary before wallet access. Publishing creates one strategy and one title with devnet SOL. A loaded strategy plays in recorded practice mode. Open a title to prepare or review a transfer. Two signatures are required. Check a returned match by its devnet address. The browser still runs practice duels only.
 
 The [release checklist](docs/V9-RELEASE.md) separates the local tests, hosted mobile upgrade and evidence still required from devnet. The browser loads the pinned Solana library only when opening the gallery and verifies its integrity.
 
@@ -93,4 +99,4 @@ The [release checklist](docs/V9-RELEASE.md) separates the local tests, hosted mo
 
 The [read-only gallery](https://agon-gallery.onrender.com/gallery) verifies the program and paired accounts at finalized commitment. It combines concurrent reads, refreshes on demand after 15 seconds, and stops serving snapshots older than two minutes. The free Render service may take time to wake. If unavailable, the browser queries devnet directly. The relay accepts no transactions or RPC arguments. Its optional server-only AGON_DEVNET_RPC setting can point to a dedicated Solana devnet endpoint. The default is public Solana devnet.
 
-Wallet actions verify V9 independently. Browser requests use Solana and Tatum with per-route genesis checks, cooldowns and bounded read retries. Some public providers restrict account enumeration. Only rent quotes and listing reads are cached. A pending publication stores public receipt identifiers and expiry in local storage, never signed bytes or keys. Use Check publication on the same browser to verify the original signature and account pair without signing again. If storage is unavailable, keep the tab open and save the Explorer link.
+Wallet actions check the finalized executable against pinned V9 and V10 builds. Browser requests use Solana and Tatum with per-route genesis checks, cooldowns and bounded read retries. Some public providers restrict account enumeration. Only rent quotes and listing reads are cached. A pending publication stores public receipt identifiers and expiry in local storage, never signed bytes or keys. Use Check publication on the same browser to verify the original signature and account pair without signing again. If storage is unavailable, keep the tab open and save the Explorer link.

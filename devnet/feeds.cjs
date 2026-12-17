@@ -20,7 +20,9 @@ function decode(v, i, now, expected = addresses) {
     throw Error("wrong account " + i);
   const b = Buffer.from(v.data[0], "base64");
   if (
-    b.length !== 134 ||
+    ![134,144].includes(b.length) ||
+    b.subarray(0,8).toString('hex') !== 'eaa10e24acef0fe8' ||
+    b.readUInt32LE(89)!==8 ||
     b[40] !== 1 ||
     !b.subarray(41, 73).equals(expected[i].toBuffer())
   )
@@ -28,7 +30,7 @@ function decode(v, i, now, expected = addresses) {
   const p = b.readBigInt64LE(73),
     conf = b.readBigUInt64LE(81),
     ts = Number(b.readBigInt64LE(93));
-  if (p <= 0n || conf * 100n > p || ts > now || ts < now - 5)
+  if (p <= 0n || p>10000000000000000n || conf * 100n > p || ts > now || ts < now - 5)
     throw Error("invalid price, confidence or age " + i + " " + (now - ts));
   return { p: p.toString(), ts };
 }

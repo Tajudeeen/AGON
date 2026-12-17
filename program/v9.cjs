@@ -64,7 +64,8 @@ async function enter(base,er,o,nonce,entropy){
   assert(expected.equals(account.data),'ER opening mismatch');
   assert(feeds.length===5&&feeds.every((f,i)=>f&&!f.executable&&
     String(f.owner)==='PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd'&&
-    f.data.length===134&&f.data.subarray(41,73).equals(new PublicKey(schedule.basket[i].address).toBuffer())),
+    [134,144].includes(f.data.length)&&f.data[40]===1&&f.data.readUInt32LE(89)===8&&
+    f.data.subarray(0,8).toString('hex')==='eaa10e24acef0fe8'&&f.data.subarray(41,73).equals(new PublicKey(schedule.basket[i].address).toBuffer())),
     'draw feeds unavailable');
   return {delegation,...schedule};
 }

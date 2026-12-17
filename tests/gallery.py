@@ -22,14 +22,26 @@ with sync_playwright() as pw:
       window.phantom={solana:{publicKey:k.publicKey,connect:async()=>({publicKey:k.publicKey}),
         signTransaction:async tx=>{approvals++;tx.partialSign(k);return tx}}};
       let strategy,pair;
+      const receiver=w.Keypair.generate();
+      window.receive=()=>{window.phantom.solana={publicKey:receiver.publicKey,
+        connect:async()=>({publicKey:receiver.publicKey}),signTransaction:async tx=>{tx.partialSign(receiver);return tx}}};
+      window.recipient=String(receiver.publicKey);
       window.flip=()=>{data[60]^=1};
       const mock={
         getGenesisHash:async()=>'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG',
         getMultipleAccountsInfo:async keys=>keys[0].equals(pid)?[{owner:loader,executable:true,data:program},{owner:loader,data}]:pair,
         getMinimumBalanceForRentExemption:async()=>1200000,
-        getLatestBlockhash:async()=>({blockhash:address.toString(),lastValidBlockHeight:300}),
+        isBlockhashValid:async()=>({value:true}),getLatestBlockhash:async()=>({blockhash:address.toString(),lastValidBlockHeight:300}),
         sendRawTransaction:async packet=>{
-          const tx=w.Transaction.from(packet),ix=tx.instructions[2];
+          const tx=w.Transaction.from(packet);
+          if(tx.instructions.length===1){
+            const ix=tx.instructions[0];
+            if(!tx.verifySignatures()||!ix.programId.equals(pid)||ix.data[0]!==5||
+              !ix.keys[3].pubkey.equals(receiver.publicKey)||!ix.keys[2].pubkey.equals(k.publicKey))throw Error('bad transfer');
+            pair[1].data.set(receiver.publicKey.toBytes(),40);pair[1].data[72]=1;
+            return document.querySelector('#galleryReview a').href.split('/tx/')[1].split('?')[0];
+          }
+          const ix=tx.instructions[2];
           if(!tx.verifySignatures()||!ix.programId.equals(pid)||ix.data[0]!==0)throw Error('wire mismatch');
           const [a,b,c]=ix.keys.map(x=>x.pubkey),s=B.alloc(72),t=B.alloc(80);
           s.set([2,...ix.data.slice(1)]);s.set(c.toBytes(),8);s.set(b.toBytes(),40);
@@ -65,4 +77,19 @@ with sync_playwright() as pw:
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
     p.click('#galleryList button')
     assert p.evaluate('enemy===3&&encodeRules(rivals[3][1])===encodeRules(mine)')
+    p.click('#galleryList summary')
+    p.fill('#galleryList textarea',p.evaluate('recipient'))
+    p.get_by_text('Prepare transfer',exact=True).click()
+    p.get_by_text('Sign offer with Phantom',exact=True).click(timeout=3000)
+    p.wait_for_function("document.querySelector('#galleryList textarea').value.length>100",timeout=3000)
+    offer=p.input_value('#galleryList textarea')
+    p.evaluate('receive()')
+    p.fill('#galleryList textarea',offer[:12]+('B' if offer[12]=='A' else 'A')+offer[13:])
+    p.get_by_text('Review offer',exact=True).click()
+    p.wait_for_function("document.querySelector('#galleryStatus').textContent.includes('altered')",timeout=3000)
+    p.fill('#galleryList textarea',offer)
+    p.get_by_text('Review offer',exact=True).click()
+    p.get_by_text('Accept and send with Phantom',exact=True).click(timeout=3000)
+    p.wait_for_function("document.querySelector('#galleryStatus').textContent.includes('Transfer finalized')",timeout=6000)
+    print('Two signatures verified, altered packet refused, holder changed and creator retained')
     browser.close()

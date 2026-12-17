@@ -7,7 +7,8 @@ const checks = [
   ["Scheduled title duel in LiteSVM",python,["program/test_integration.py"]],
   ["Score, feeds, scheduling and instruction checks",process.execPath,["--test",...fs.readdirSync(__dirname)
       .filter(f=>f.endsWith(".test.cjs")).sort().map(f=>"tests/"+f)]],
-  ...["gallery","v9_mobile","mobile_package","judge_path","title_path","test","challenge","return_replay","evidence"].map(name=>[name,python,["tests/"+name+".py"]])
+  ["V10 wallet recovery",python,["tests/v9_mobile.py","--v10"]],
+  ...["onboarding","arena","gallery","v9_mobile","mobile_package","judge_path","title_path","test","challenge","return_replay","evidence"].map(name=>[name,python,["tests/"+name+".py"]])
 ];
 const report=[];
 for (const [name,cmd,args] of checks) {

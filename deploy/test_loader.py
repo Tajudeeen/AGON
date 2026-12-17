@@ -50,3 +50,23 @@ if '--v9' in sys.argv:
     assert body[12]==1 and body[13:45]==bytes(payer.pubkey()) and body[45:45+len(target)]==target and not any(body[45+len(target):])
     assert vm.get_account(program).executable and not vm.get_balance(Pubkey.from_string(plan['buffer']))
     print('V9 upgrade verified',i+1,'transactions',len(target),'bytes')
+    from solders.account import Account
+    # Match the observed finalized length rather than LiteSVM padding.
+    old=vm.get_account(data)
+    vm.set_account(data,Account(old.lamports,old.data[:45+len(target)],old.owner,old.executable,old.rent_epoch))
+    assert (path/'releases/agon-v10.so').read_bytes()==(path/'../program/agon_v10.so').read_bytes()
+    target=(path/'../program/agon_v10.so').read_bytes()
+    plan=json.loads(subprocess.check_output(['node',str(path/'upgrade_fixture.cjs'),str(payer.pubkey()),
+        str(vm.latest_blockhash()),str(vm.minimum_balance_for_rent_exemption(37+len(target))), "--v10"]))
+    for i,raw in enumerate(plan['messages']):
+        vm.warp_to_slot(i+100)
+        vm.expire_blockhash()
+        tx=Transaction.from_bytes(base64.b64decode(raw))
+        tx.sign([payer],vm.latest_blockhash())
+        result=vm.send_transaction(tx)
+        if isinstance(result,FailedTransactionMetadata):
+            raise RuntimeError(i,str(result))
+    body=vm.get_account(data).data
+    assert body[12]==1 and body[13:45]==bytes(payer.pubkey()) and body[45:45+len(target)]==target and not any(body[45+len(target):])
+    assert vm.get_account(program).executable and not vm.get_balance(Pubkey.from_string(plan['buffer']))
+    print('V10 upgrade verified',i+1,'transactions',len(target),'bytes')

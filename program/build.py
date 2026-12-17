@@ -14,7 +14,11 @@ parser.add_argument('--mock-vrf',action='store_true',help='Test-only VRF stand-i
 parser.add_argument("--pda", action="store_true")
 parser.add_argument("--mock-dlp",action="store_true")
 parser.add_argument("--v9",action="store_true")
+parser.add_argument('--v10',action='store_true')
 args=parser.parse_args()
+if args.v10:
+    if args.v9 or args.mock_dlp or args.mock_vrf: parser.error('Build V10 separately')
+    args.v9=True
 if args.v9:
     if not (args.mock_vrf or args.mock_dlp): args.draw=True
     if args.mock_vrf and args.mock_dlp: parser.error("Separate test doubles")
@@ -54,6 +58,9 @@ if args.v9:
     else: stem+='_v9'
     defines+=['-DAGON_V9=1']
     if args.draw: defines+=['-DAGON_PDA=1']
+if args.v10:
+    stem='agon_v10'
+    defines.append('-DAGON_V10=1')
 from solders.pubkey import Pubkey
 keys = dict(dlp_key='DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh',hydra_key="eHyd5BU8QffvHi4GnXwxrK4WpS7pM2x9UGKHBWii7mf",
             instructions_key="Sysvar1nstructions1111111111111111111111111",

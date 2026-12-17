@@ -9,7 +9,9 @@ import draw_keys as dk
 
 def exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,now,rent,v9=False):
     clock=Pubkey.from_string('SysvarC1ock11111111111111111111111111111111')
-    record=json.loads(Path('../devnet/basket.json').read_text())
+    import os, sys
+    os.environ['AGON_VM_TAPE']='../devnet/basket-v10.json' if '--v10' in sys.argv else '../devnet/basket.json'
+    record=json.loads(Path(os.environ['AGON_VM_TAPE']).read_text())
     start=record['start']
     meta=AccountMeta
     entropy=bytes([7,255,6,4,5,9]+[0]*26)
@@ -87,6 +89,17 @@ def exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,no
             vm.set_account(crank,Account(10_000_000,create.data+bytes(22),hydra))
         a=vm.get_account(crank)
         vm.set_account(crank,Account(a.lamports,a.data[:408]+struct.pack('<Q',10100+1500*i)+a.data[416:],hydra))
+        if i==0 and '--v10' in sys.argv:
+            addr=tick.accounts[2].pubkey
+            good=vm.get_account(addr)
+            assert len(good.data)==144
+            for offset in (0,40,89):
+                invalid=bytearray(good.data)
+                invalid[offset]^=1
+                vm.set_account(addr,Account(good.lamports,bytes(invalid),good.owner))
+                send([trigger,tick],[cranker],16)
+                assert vm.get_account(match).data==initial
+            vm.set_account(addr,good)
         send([trigger,tick],[cranker])
         state=vm.get_account(match).data
         assert state[1]==i+1 and state[584:]==initial[584:]
@@ -98,7 +111,7 @@ def exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,no
       const {simulateDraw}=require('./draw.cjs');
       const basket=select(Buffer.from(process.argv[1],'hex'));
       const draw={basket,rules:[[7,12,1],[21,8,1]]};
-      console.log(JSON.stringify(simulateDraw(draw,require('../devnet/basket.json'))))
+      console.log(JSON.stringify(simulateDraw(draw,require(process.env.AGON_VM_TAPE))))
     """,entropy.hex()]))
     assert state[0]==2 and state[2]==['draw','defender','challenger'].index(replay['winner'])
     for i,offset in enumerate([80,152]):
@@ -109,7 +122,7 @@ def exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,no
       const assert=require('node:assert/strict');
       const {PublicKey}=require('@solana/web3.js');
       const {finishDraw}=require('./draw_exit.cjs');
-      const tape=require('../devnet/basket.json');
+      const tape=require(process.env.AGON_VM_TAPE);
       const o=Object.fromEntries(Object.entries(JSON.parse(process.argv[1])).map(([k,v])=>[k,new PublicKey(v)]));
       Object.assign(o,{defense:[7,12,1],rules:[21,8,1],start:BigInt(tape.start),
         currentSlot:10000n,intervalSlots:100n,iterations:96n,feeLimit:5000n,budget:480000n});
@@ -150,7 +163,7 @@ def exercise(vm,hydra,cranker,s,t,author,b,c,sponsor,authority,send,call,info,no
         from handoff_vm import restore
         restore(vm,dk.program,send,dlp,delegation,match,state,rent(656))
         assert vm.get_account(match).data==state
-        print('V9 unified replay returned 656 identical bytes')
+        print('Unified replay returned 656 identical bytes')
     expire=Instruction(dk.program,bytes([6,0]),[meta(first,False,True),meta(clock,False,False)])
     if not v9: send([expire],error=69)
     now(start+118)

@@ -56,6 +56,7 @@ with sync_playwright() as pw:
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
         p.click("#go")
         p.click("#go")
+        p.click("#status summary")
         assert p.inner_text("#status b")=="Draw"
         p.click("#swap")
         assert p.locator("#issuer").is_hidden()

@@ -93,6 +93,8 @@ test("archived matches have distinct challengers and the same defender", () => {
 test("decoder rejects wrong owner, swapped feeds, future timestamps and excessive confidence", () => {
   const { decode } = require("../devnet/feeds.cjs");
   const buf = Buffer.alloc(134);
+  Buffer.from("eaa10e24acef0fe8","hex").copy(buf);
+  buf.writeUInt32LE(8,89);
   buf[40] = 1;
   addresses[2].toBuffer().copy(buf, 41);
   buf.writeBigInt64LE(12345000000n, 73);
@@ -107,4 +109,22 @@ test("decoder rejects wrong owner, swapped feeds, future timestamps and excessiv
   assert.throws(() => decode(record(), 2, 999));
   buf.writeBigUInt64LE(200000000n, 81);
   assert.throws(() => decode(record(), 2, 1001));
+});
+test("V10 reads both oracle snapshots and refuses unrecognized layouts",()=>{
+  const {decode}=require('../devnet/feeds.cjs');
+  const {catalog}=require('../program/draw.cjs');
+  const {PublicKey}=require('@solana/web3.js');
+  const keys=catalog.map(c=>new PublicKey(c.address));
+  for(const tape of [require('../devnet/basket.json'),require('../devnet/basket-v10.json')]){
+    for(const row of tape.snapshots)row.accounts.forEach((a,i)=>{
+      const b=Buffer.from(a.data[0],'base64');
+      const read=bytes=>decode({...a,data:[bytes.toString("base64"),"base64"]},i,row.now,keys);
+      assert.equal(read(b).ts,tape.start+15*tape.snapshots.indexOf(row));
+      assert.throws(()=>read(b.subarray(0,-1)));
+      for(const offset of [0,40,41,89]){
+        const copy=Buffer.from(b);copy[offset]^=1;
+        assert.throws(()=>read(copy));
+      }
+    });
+  }
 });

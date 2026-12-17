@@ -20,7 +20,7 @@ def parse(value, now, max_age=5):
     if encoding != 'base64':
         raise ValueError('Unexpected encoding')
     raw = base64.b64decode(data, validate=True)
-    if len(raw) != 134 or raw[40] != 1:
+    if len(raw) not in (134,144) or raw[:8].hex() != "eaa10e24acef0fe8" or int.from_bytes(raw[89:93],"little") != 8 or raw[40] != 1:
         raise ValueError('Unexpected layout or verification level')
     key = 0
     for char in ADDRESS:

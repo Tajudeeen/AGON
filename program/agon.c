@@ -260,7 +260,13 @@ u64 entrypoint(u8 *input){
     i64 q[5],sum=0;int hi=0,lo=0,old=0;
     for(int j=0;j<5;j++){
         Account *f=a[j+2];
+#ifdef AGON_V10
+        // Both observed Lazer layouts share the same price, scale and timestamp fields.
+        CHECK(oracle(f->owner)&&!f->executable&&(f->len==134||f->len==144)&&f->data[40]==1,16);
+        CHECK(word(f->data)==0xe80fefac240ea1eaULL&&(unsigned int)word(f->data+89)==8,16);
+#else
         CHECK(oracle(f->owner)&&!f->executable&&f->len==134&&f->data[40]==1,16);
+#endif
         for(int k=0;k<4;k++)CHECK(word(f->data+41+8*k)==f->key[k],17);
         u64 p=word(f->data+73),ts=word(f->data+93);
         CHECK(p&&p<=10000000000000000ULL&&word(f->data+81)<=p/100,18);

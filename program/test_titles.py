@@ -14,7 +14,8 @@ from solders.transaction_metadata import FailedTransactionMetadata
 
 vm = LiteSVM()
 pid = Pubkey.new_unique()
-v9='--v9' in sys.argv
+v10='--v10' in sys.argv
+v9='--v9' in sys.argv or v10
 draw='--draw' in sys.argv or v9
 if draw:
     import draw_keys as dk
@@ -23,7 +24,7 @@ if draw:
     vm.add_program_from_file(dk.vrf,'test_only_vrf_v9.so' if v9 else 'test_only_vrf.so')
     vm.set_account(dk.queue,Account(10_000_000,bytes(192),dk.vrf))
 scheduled='--scheduled' in sys.argv or draw
-vm.add_program_from_file(pid, 'agon_v9.so' if v9 else 'agon_draw.so' if draw else 'agon_titles_hydra.so' if scheduled else 'agon_titles.so')
+vm.add_program_from_file(pid, 'agon_v10.so' if v10 else 'agon_v9.so' if v9 else 'agon_draw.so' if draw else 'agon_titles_hydra.so' if scheduled else 'agon_titles.so')
 sponsor,authority,cranker=[Keypair() for _ in range(3)]
 plans={}
 if scheduled:

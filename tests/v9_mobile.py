@@ -1,5 +1,5 @@
 """Load a disposable mobile package without contacting a wallet or RPC."""
-import os
+import os, sys
 from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from functools import partial
@@ -11,8 +11,9 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 root=Path(__file__).resolve().parents[1]
 wallet='H5EK5Kns1kQkjnCHj5R24xYYYdkPb2EVmM9vHbRFrMY1'
+current='--v10' in sys.argv
 with TemporaryDirectory() as folder, sync_playwright() as pw:
-    subprocess.run(['node','deploy/pack.cjs',wallet,folder,'--mobile','--v9'],cwd=root,check=True)
+    subprocess.run(['node','deploy/pack.cjs',wallet,folder,'--mobile','--v10' if current else '--v9'],cwd=root,check=True)
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=folder))
     Thread(target=server.serve_forever,daemon=True).start()
     try:
@@ -25,7 +26,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
           const B=payer.toBuffer().constructor;
           const v8=B.from(old,'hex');
           programBytes=new Uint8Array(await (await fetch('agon.so')).arrayBuffer());
-          let capacity=10208,buffer=null,complete=false;
+          let capacity=v8.length,buffer=null,complete=false;
           rpc.getMinimumBalanceForRentExemption=async size=>size*6000;
           rpc.getMultipleAccountsInfo=async()=>{
             const p=B.alloc(36),d=B.alloc(capacity+45);
@@ -38,7 +39,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
           provider={publicKey:payer};
           await prepareUpgrade(AGON.sha);
           const start=await inspectUpgrade();
-          if(start.remaining!==3||start.count!==ui('progress').max)throw Error('estimate');
+          if(start.remaining!==(AGON.current?1:3)||start.count!==ui('progress').max)throw Error('estimate');
           let writes=0;
           submit=async txs=>{
             for(const t of txs){
@@ -70,8 +71,8 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
           complete=false;
           try{await inspectUpgrade();throw Error('invalid source accepted')}
           catch(e){if(!e.message.includes('Unexpected storage size'))throw e}
-          return 'V9 mobile simulation: interrupted upload resumed and final approval isolated';
-        }""",(root/'program/agon.so').read_bytes().hex()))
+          return version+' mobile simulation: interrupted upload resumed and final approval isolated';
+        }""",(root/('deploy/releases/agon-v9.so' if current else 'program/agon.so')).read_bytes().hex()))
         browser.close()
     finally:
         server.shutdown()

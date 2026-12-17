@@ -26,6 +26,7 @@ with sync_playwright() as pw:
         page.click('#accept button')
         page.click('#go')
         page.click('#go')
+        page.click("#status summary")
         page.click('#inspect')
         code = page.input_value('#replayCode')
         result = page.inner_text('#outcome')
