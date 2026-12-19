@@ -577,6 +577,24 @@
       .builderBar {font-size:13px}
       #verify summary {padding:6px 0}
     }
+    #daily {padding:14px 0}
+    #daily small {color:#dfceff}
+    #daily button {margin:6px 4px 0 0}
+    #galleryList button {margin:6px 6px 4px 0}
+    #galleryList select {min-height:44px}
+    #feedMode {display:flex;gap:14px;align-items:center;justify-content:space-between;border:1px solid #645685;border-radius:14px;padding:12px 14px;background:linear-gradient(115deg,#221b38,#121420);margin:12px 0}
+    #feedMode p {font-size:14px;color:#e6ddf8}
+    #feedMode button {color:#e4ff85;min-height:46px;flex:none}
+    #feedMode small {color:#dbc2ff}
+    #marketLabel {color:#d5ff80;font-size:14px}
+    #marketError {color:#ffd7aa}
+    #verify a {color:#d7bdff}
+    #verify summary, #status summary,button, #grid select, #source, input, #galleryList summary {min-height:44px}
+    #verify summary,#status summary {line-height:1.5;padding-block:12px}
+    #status .row button {min-height:44px}
+    button:disabled {opacity:.73}
+    @media(max-width:530px){#feedMode{display:block}#feedMode button{width:100%;margin-top:6px}#grid .rule select{font-size:13px}#status .row button{font-size:14px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
   </style>
   <nav>
     <button class="brand" onclick="home()" aria-label="AGON home"><strong><i>⟋⟋</i> AGON</strong></button>
@@ -589,6 +607,7 @@
   </nav>
   <dialog id="guide" aria-labelledby="guideName">
     <h2 id="guideName">How to play AGON</h2>
+    <p>For friends who want to compare trading rules on equal terms. Every score is simulated. There are no trades, spreads, fees or prizes.</p>
     <h3>1. Pick a rival</h3>
     <p>You’re Rune, the purple wolf. Both sides start with 1,000 points split equally across five coins. Your rival plays by fixed rules.</p>
     <h3>2. Let your rules play</h3>
@@ -609,6 +628,8 @@
       <small>Basket</small> BTC <b>/</b> ETH <b>/</b> SOL <b>/</b> XRP
       <b>/</b> DOGE
     </div>
+    <p id="marketLabel" hidden>MagicBlock prices · Local scoring · No orders or fees</p>
+    <p id="marketError" role="alert" hidden></p>
     <div id="issuer" hidden></div>
     <div id="status" role="status"></div>
     <div class="introTools" id="introTools">
@@ -627,6 +648,17 @@
 
       </div>
     </div>
+    <section id="feedMode" aria-label="Live market practice">
+      <div><small>Live prices · 90 seconds</small>
+        <p>Play your rules against the next seven MagicBlock price readings. Keep this tab open. Scores stay on this device.</p></div>
+      <button id="forward" onclick="run(true)">Play live prices →</button>
+    </section>
+    <section id="daily" aria-label="Daily practice">
+      <small>Daily practice · resets at midnight UTC</small>
+      <p id="dailyStats"></p>
+      <button id="dailyPlay">Play today’s course</button>
+      <button id="galleryJump" onclick="el('chainTitles').open=true;el('chainTitles').querySelector('summary').focus()">Find a rival</button>
+    </section>
     <section id="builder" aria-labelledby="buildTitle">
       <small>01 &nbsp; / &nbsp; Play style</small>
       <h2 id="buildTitle" tabindex="-1">Build your strategy</h2>
@@ -690,7 +722,7 @@
     </details>
     <details id="chainTitles">
       <summary>Strategy gallery · Solana devnet</summary>
-      <p>Browse public rules and try them in practice. A title controls the strategy’s crest. It carries no claim on the five market assets.</p>
+      <p>Browse public rules and try them in practice. A title controls the crest. Each crest selects a daily practice course here. It carries no claim on the five market assets.</p>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
         <button id="findTitles">Browse strategies</button>
         <button id="issueTitle">Review my rules</button>
@@ -707,7 +739,7 @@
     </details>
     <details id="titleDemo">
       <summary>How strategy ownership works · Example</summary>
-      <p>Follow one strategy through three wallets. The holder chooses its crest. The creator and the rules stay fixed.</p>
+      <p>Follow one strategy through three wallets. The holder chooses its crest, which sets the daily practice course in this app. The creator and the rules stay fixed.</p>
       <div class="medal">
         <svg viewBox="0 0 100 110" aria-hidden="true">
           <path d="M50 3 96 25 90 80 50 107 10 80 4 25Z" fill="#282039" stroke="#b797f6" stroke-width="2"/>
@@ -1436,7 +1468,15 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             card.append(explorer('address',strategy,crests[t[1]]+' · '+encodeRules(rules)+' ↗'),
               node('p',describe(rules)),node('small','Creator '+creator),node('br',''),
               node('small','Holder '+holder),node('br',''),explorer('address',title,'Inspect title ↗'),node('p',''),play);
-            card.append(titleTools(strategy,title));
+            const displayedCrest=t[1],daily=node('button','Play '+crests[displayedCrest]+' daily course');
+            daily.onclick=()=>run(async ctx=>{
+              const fresh=await titleState(ctx,new ctx.w.PublicKey(strategy),new ctx.w.PublicKey(title));
+              if(busy||fresh.crest!==displayedCrest||!rules.every((v,i)=>v===fresh.s.data[1+i]))throw Error('Refresh the course first.');
+              rivals[3]=['Echo',rules.slice()];enemy=3;
+              idx=dailyIndex(fresh.crest);setup();window.scrollTo(0,0);
+              el('status').append(node('p','Holder course · '+crests[fresh.crest]+' · Recorded practice. Results are local.'));
+            });
+            card.append(daily,titleTools(strategy,title),hostTools(strategy,title,t[1]));
             cards.append(card);
           }
           list.replaceChildren(cards);
@@ -1449,7 +1489,57 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         }finally{active=false}
       };
       // The receiver reconstructs a single title instruction using independently read state.
-      async function transferTx(ctx,strategy,title,recipient,blockhash){
+      function hostTools(strategy,title,current){
+        const group=document.createElement('details');
+        group.append(node('summary','Choose the daily course · Holder only'),
+          node('p','Each crest selects a different daily set of recorded prices. Only the current holder can change this choice. Devnet network fees apply. Anyone can copy the rules.'));
+        const label=node('label','New course ');
+        const select=document.createElement('select');
+        crests.forEach((name,i)=>select.add(new Option(name,String(i))));
+        select.value=String(current);
+        const check=node('button','Review course change');
+        label.append(select);group.append(label,check);
+        check.onclick=()=>run(async({w,rpc,program})=>{
+          const S=new w.PublicKey(strategy),T=new w.PublicKey(title);
+          const chosen=Number(select.value);
+          const {holder,revision,crest}=await titleState({w,rpc,program},S,T);
+          if(chosen===crest||!crests[chosen])throw Error('Choose another course first.');
+          const approve=node('button','Change course with Phantom');
+          status.textContent='Change '+title+' from '+crests[crest]+' to '+crests[chosen]+'. Only '+holder+' can sign.';
+          review.append(approve);review.scrollIntoView({block:'center'});
+          approve.onclick=()=>run(async ctx=>{
+            const wallet=window.phantom?.solana;
+            if(!wallet?.signTransaction||String((await wallet.connect()).publicKey)!==String(holder))throw Error('Connect the current title holder.');
+            const fresh=await titleState(ctx,S,T);
+            if(!fresh.holder.equals(holder)||!revision.equals(fresh.revision))throw Error('Title changed. Refresh the gallery.');
+            const data=new Uint8Array(10);data.set([4,chosen]);data.set(revision,2);
+            const block=await ctx.rpc.getLatestBlockhash('confirmed');
+            const tx=new w.Transaction({feePayer:holder,recentBlockhash:block.blockhash});
+            tx.add(new w.TransactionInstruction({programId:program,data,keys:[T,S,holder].map((pubkey,j)=>({pubkey,isSigner:j===2,isWritable:j===0}))}));
+            const expected=tx.serializeMessage();
+            const signed=w.Transaction.from((await wallet.signTransaction(tx)).serialize());
+            if(!signed.serializeMessage().equals(expected)||!signed.verifySignatures()||String(wallet.publicKey)!==String(holder))
+              throw Error('Wallet or message changed.');
+            const sig=base58(signed.signature);
+            review.append(explorer('tx',sig,'Inspect course change ↗'));
+            if(await ctx.rpc.sendRawTransaction(signed.serialize(),{preflightCommitment:'confirmed',maxRetries:2})!==sig)throw Error('Check the receipt before retrying.');
+            for(let i=0;i<12;i++){
+              await new Promise(ok=>setTimeout(ok,2200));
+              const r=(await ctx.rpc.getSignatureStatuses([sig])).value[0];
+              if(r?.err)throw Error('Course change rejected. Refresh the gallery.');
+              if(r?.confirmationStatus!=='finalized')continue;
+              const after=await titleState(ctx,S,T);
+              if(after.crest!==chosen||!after.holder.equals(holder)||
+                 new DataView(Uint8Array.from(after.revision).buffer).getBigUint64(0,true)!==new DataView(Uint8Array.from(revision).buffer).getBigUint64(0,true)+1n)throw Error('Recheck this title in the gallery.');
+              transport.clear();directUntil=Date.now()+20000;
+              status.textContent='Course change finalized. Browse again to see the new course.';return;
+            }
+            status.textContent='Still pending. Inspect the receipt before retrying.';
+          });
+        });
+        return group;
+      }
+      async function titleState(ctx,strategy,title){
         const {w,rpc,program}=ctx;
         const [s,t]=await rpc.getMultipleAccountsInfo([strategy,title],'finalized');
         if(!s?.owner.equals(program)||!t?.owner.equals(program)||s.executable||t.executable||
@@ -1457,6 +1547,13 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           !s.data.subarray(40).equals(title.toBuffer())||!t.data.subarray(8,40).equals(strategy.toBuffer()))
           throw Error('Title identity mismatch.');
         const holder=new w.PublicKey(t.data.subarray(40,72));
+        const revision=t.data.constructor.from(t.data.subarray(72)),crest=t.data[1];
+        if(!crests[crest]||!validRules([...s.data.subarray(1,4)]))throw Error('Invalid strategy.');
+        return {revision,crest,holder,s,t};
+      }
+      async function transferTx(ctx,strategy,title,recipient,blockhash){
+        const {w,program}=ctx;
+        const {s,t,holder}=await titleState(ctx,strategy,title);
         if(!w.PublicKey.isOnCurve(recipient.toBytes())||new Set([strategy,title,holder,recipient].map(String)).size!==4)
           throw Error('Use a different recipient wallet.');
         const data=new Uint8Array(10);data[0]=5;data.set(t.data.subarray(72),2);
@@ -1538,7 +1635,9 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         const b=m.data;
         review.append(explorer('address',address,'Inspect match account ↗'));
         if(b[0]===3){status.textContent='Void match. No winner.';return}
-        if(b[0]!==2||b[1]!==7)throw Error('This match has not finished.');
+        if(b[0]===4){status.textContent='Waiting for the random draw. Recheck this same address. If the callback expires, ask the operator to void the match.';return}
+        if(b[0]===1){status.textContent='Match open. Ask the operator to check the scheduled readings. Keep this address and recheck after settlement.';return}
+        if(b[0]!==2||b[1]!==7)throw Error('Unrecognized match state. No result verified.');
         const strategy=new w.PublicKey(b.subarray(8,40));
         const s=await rpc.getAccountInfo(strategy,'finalized');
         if(!s?.owner.equals(program)||s.executable||s.data.length!==72||s.data[0]!==2||
@@ -1681,6 +1780,18 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         if(version===probeVersion)output.textContent="Could not verify both accounts. Try again in a moment.";
       }finally{el("probeButton").disabled=false}
     };
+    const today=()=>Math.floor(Date.now()/86400000);
+    const dailyIndex=crest=>((today()*7+crest*29)%recordedId);
+    function dailyStats(){
+      const days=new Set(records.filter(r=>r.day!==undefined&&r.idx===(r.day*7)%recordedId&&r.enemy===r.day%3).map(r=>r.day));
+      const won=days.has(today());
+      el('dailyStats').textContent=(won?'Completed today. ':'Face '+rivals[today()%3][0]+' on today’s recorded prices. ')+
+        days.size+' distinct days completed in your last 40 practice duels on this device.';
+    }
+    el('dailyPlay').onclick=()=>{
+      if(busy)return;
+      idx=dailyIndex(0);enemy=today()%3;setup();run();
+    };
     const styles = [[21,8,1],[0,15,12],[12,22,8]];
     function home(){
       if(!busy && el("builder").hidden)setup();
@@ -1701,13 +1812,15 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     }
     function mode(state){
       document.body.dataset.mode=state;
-      for(const id of ["builder","afterRules","build","friend"])el(id).hidden=state!=="home";
+      for(const id of ["builder","afterRules","build","friend","feedMode","daily"])el(id).hidden=state!=="home";
       el("portraits").hidden=state==="home";
       el("buildNav").disabled=state==="playing";
       el("verify").inert=state==="playing";
     }
     function setup() {
-      mode("home");
+      mode("home");dailyStats();
+      el("marketLabel").hidden=el("marketError").hidden=true;
+      el("tape").hidden=false;
       const selected=styles.findIndex(style=>style.join()===mine.join());
       [...el("presets").children].forEach((button,n)=>button.setAttribute("aria-pressed",n===selected));
       const style=["Rebound","Momentum","Guard"][selected]||"Custom";
@@ -1767,8 +1880,8 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       enemy = enemy === 3 ? 0 : (enemy + 1) % 3;
       setup();
     }
-    function simulate(rules, p) {
-      if (p === tapes[recordedId][1]) {
+    function simulate(rules, p, forward=false) {
+      if (forward || p === tapes[recordedId][1]) {
         const {steps,final} = portfolio(rules,p.map(row=>row.map(BigInt)));
         return {
           points:[0,...[...steps.map(s=>s.value),final].map(v=>Number(BigInt(v)-1000000000000n)/1e8)],
@@ -1829,17 +1942,96 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       const label=shortConditions[conds.indexOf(condition)]||"No matching rule";
       return label+" → "+action;
     }
-    function run() {
+    // BEGIN FORWARD
+    const marketKeys=['SysvarC1ock11111111111111111111111111111111','71wtTRDY8Gxgw56bXFt2oc6qeAbTxzStdNiC425Z51sr','5vaYr1hpv8yrSpu8w3K95x22byYxUJCCNCSYJtqVWPvG','ENYwebBThHzmzwPLAQvCucUTsjyfBSZdD9ViXksS4jPu','6ghNHfjf5YP1aKtpAfdHK1KrtKEm5Ww6SaDffDTxf5xX','Gi5NTTpv9bzBQTgjKyqczJPtSbH1ojebLFgRrP3JKZYZ'];
+    function decodeMarket(result,previous,first,index){
+      const slot=result?.context?.slot,rows=result?.value;
+      const check=(ok)=>{if(!ok)throw Error('Invalid or stale market sample.')};
+      check(Number.isSafeInteger(slot)&&slot>(previous?.slot||0)&&rows?.length===6);
+      const bytes=a=>{
+        check(a&&!a.executable&&a.data?.[1]==='base64'&&a.data[0].length<=208);
+        return Uint8Array.from(atob(a.data[0]),c=>c.charCodeAt(0));
+      };
+      const clock=bytes(rows[0]);
+      check(clock.length===40&&rows[0].owner==='Sysvar1111111111111111111111111111111111111');
+      const view=new DataView(clock.buffer);
+      const now=Number(view.getBigInt64(32,true));
+      check([BigInt(slot),BigInt(slot)+1n].includes(view.getBigUint64(0,true))&&Math.abs(Date.now()/1000-now)<=8);
+      if(index)check(Math.abs(now-first.now-15*index)<=3);
+      const stamps=[];
+      const prices=rows.slice(1).map((a,i)=>{
+        const b=bytes(a),d=new DataView(b.buffer);
+        check(a.owner==='PriCems5tHihc6UDXDjzjeawomAwBduWMGAi8ZUjppd'&&[134,144].includes(b.length)&&
+          d.getBigUint64(0,true)===0xe80fefac240ea1ean&&b[40]===1&&d.getUint32(89,true)===8);
+        let address=0n;
+        for(const char of marketKeys[i+1])address=address*58n+BigInt('123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'.indexOf(char));
+        for(let j=72;j>=41;j--){check(b[j]===Number(address%256n));address/=256n}
+        const p=d.getBigInt64(73,true),ts=Number(d.getBigInt64(93,true));
+        check(p>0n&&p<=10000000000000000n&&d.getBigUint64(81,true)*100n<=p&&ts<=now&&ts>=now-2);
+        if(previous){
+          const old=BigInt(previous.prices[i]);
+          check(ts>previous.stamps[i]&&p<=2n*old&&old<=2n*p);
+        }
+        stamps.push(ts);return String(p);
+      });
+      return {slot,now,stamps,prices,accounts:rows};
+    }
+    async function forwardMarket(rules,signal,onSample){
+      const samples=[];
+      let region='as';
+      const pause=ms=>new Promise(ok=>setTimeout(ok,Math.max(0,ms)));
+      for(let i=0;i<7;i++){
+        if(i){
+          const due=(samples[0].now+15*i)*1000;
+          await pause(due-Date.now()-4800);
+          if(signal.aborted)throw Error("Stopped");
+          const warm=new AbortController(),deadline=setTimeout(()=>warm.abort(),4400);
+          try{await fetch("https://devnet-"+region+".magicblock.app",{method:"POST",credentials:"omit",redirect:"error",signal:warm.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",method:"getSlot",id:99,params:[]})}).then(r=>r.text())}catch{}finally{clearTimeout(deadline)}
+          await pause(due+250-Date.now());
+        }
+        if(signal.aborted)throw Error('Stopped');
+        let sample;
+        for(let attempt=0;attempt<2;attempt++){
+          const stop=new AbortController(),abort=()=>stop.abort(),timer=setTimeout(abort,i?4200:8500);
+          signal.addEventListener('abort',abort);
+          try{
+            const r=await fetch('https://devnet-'+region+'.magicblock.app',{method:'POST',credentials:'omit',redirect:'error',
+              signal:stop.signal,headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({jsonrpc:'2.0',id:i+1,method:'getMultipleAccounts',params:[marketKeys,{encoding:'base64'}]})});
+            if(!r.ok)throw Error('Market connection unavailable.');
+            const json=await r.json();
+            if(json.id!==i+1||json.error)throw Error('Market feed unavailable.');
+            sample=decodeMarket(json.result,samples.at(-1),samples[0],i);break;
+          }catch(e){
+            if(signal.aborted||attempt||i&&Date.now()/1000>samples[0].now+15*i+2)throw e;
+            if(!i)region='eu';
+          }finally{clearTimeout(timer);signal.removeEventListener('abort',abort)}
+        }
+        if(signal.aborted)throw Error('Stopped');
+        samples.push(sample);
+        onSample({format:'AGON-forward-1',region,rules,samples});
+      }
+    }
+    // END FORWARD
+    function run(useFeed=false) {
       if (busy) return;
+      const live=useFeed===true;
+      const rules=[mine.slice(),rivals[enemy][1].slice()];
+      const controller=new AbortController();
+      let feedRecord=null;
+      el("marketLabel").hidden=!live;
+      el("marketError").hidden=true;
+      if(live)el("source").hidden=el("tape").hidden=true;
       busy = true;
       mode("playing");
       window.scrollTo(0,0);
       el("go").focus({preventScroll:true});
       const portraits=el("portraits");
       portraits.innerHTML=side(0)+side(1)+'<div id="clock"></div><div id="pace"></div>';
-      const started=performance.now();
+      let started=performance.now();
+      if(live)el('pace').style.animationDuration='90s';
       function count(){
-        el("clock").textContent=Math.max(1,Math.ceil((started+9000-performance.now())/1000))+"s";
+        el("clock").textContent=live&&!feedRecord?"…":Math.max(1,Math.ceil((started+(live?90000:9000)-performance.now())/1000))+"s";
       }
       count();
       const countdown=setInterval(count,200);
@@ -1847,7 +2039,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       el("playTitle").disabled = true;
       el("openCode").disabled = true;
       el("swap").disabled = true;
-      let pair = [
+      let pair = live?null:[
           simulate(mine, tapes[idx][1]),
           simulate(rivals[enemy][1], tapes[idx][1]),
         ],
@@ -1859,7 +2051,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           ...pair.flatMap((p) => p.points.slice(0, i + 1).map(Math.abs)),
         );
         el("heading").textContent =
-          i === 6 ? "Final result" : "Duel in progress";
+          i === 6 ? "Final result" : live?"Live prices":"Duel in progress";
         const gapNow=pair[0].points[i]-pair[1].points[i];
         const tied=resultLabel(gapNow,names)==="Draw";
         const leader=tied?"Level":gapNow>0?"You lead":names[1]+" leads";
@@ -1958,7 +2150,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             el("status").prepend(turning);
           }
           const previous=records[0];
-          if(previous&&previous.idx===idx&&previous.enemy===enemy&&
+          if(!live&&previous&&previous.idx===idx&&previous.enemy===enemy&&
             (enemy!==3||encodeRules(previous.shared)===encodeRules(rivals[enemy][1]))&&
             encodeRules(previous.mine)!==encodeRules(mine)){
             const oldScore=simulate(previous.mine,tapes[idx][1]).points[6];
@@ -1970,7 +2162,32 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             el("status").prepend(comparison);
           }
           el("status").prepend(hint);
-          records.unshift({
+          if(first>=0){
+            const explain=document.createElement('p');
+            const trigger=pair[0].log[first].split(' → ')[0];
+            const rule=conds.indexOf(trigger);
+            const deltaAfter=pair[0].points[first+2]-pair[0].points[first+1];
+            explain.textContent=(rule<0?'No rule matched, so you held.':"Your first matching rule fired because "+ruleWhen[rule]+".")+
+              ' Over the following interval your balance changed by '+(deltaAfter/10).toFixed(4)+' points.';
+            el('status').querySelector('details').append(explain);
+          }
+          if(live){
+            el('marketLabel').textContent='Live prices · Local score · No on-chain settlement';
+            el('status').querySelector('.row').remove();
+            const exportBtn=document.createElement('button');
+            exportBtn.textContent='Download price evidence';
+            exportBtn.onclick=()=>{
+              const url=URL.createObjectURL(new Blob([JSON.stringify(feedRecord)],{type:'application/json'}));
+              const link=document.createElement('a');link.href=url;
+              link.download='agon-'+feedRecord.samples[0].slot+'.json';link.click();
+              setTimeout(()=>URL.revokeObjectURL(url),1000);
+            };
+            el('status').append(exportBtn);
+            el('go').textContent='Back to practice →';
+            el('go').onclick=setup;el('swap').disabled=false;
+            return;
+          }
+          records.unshift({day:today(),
             msg,
             t: tapes[idx][0],
             enemy,
@@ -1989,7 +2206,38 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           el("swap").disabled = false;
         }
       }
-      let timer = setInterval(() => {
+      let timer;
+      if(live){
+        const reset=()=>{
+          controller.abort();clearInterval(countdown);
+          busy=false;el('playTitle').disabled=false;
+          setup();
+        };
+        el('status').textContent='Rules locked. Waiting for the first five prices…';
+        el('marketLabel').textContent='MagicBlock · Local scoring · No orders or fees';
+        el('heading').textContent='Connecting…';
+        el('arena').replaceChildren();el('grid').replaceChildren();
+        el('go').textContent='Stop and return to practice';
+        el('go').onclick=reset;
+        forwardMarket(rules,controller.signal,record=>{
+          if(controller.signal.aborted)return;
+          feedRecord=record;i=record.samples.length-1;
+          if(!i){started=performance.now();el('pace').style.animation='none';void el('pace').offsetWidth;el('pace').style.animation='tick 90s linear forwards'}
+          const prices=record.samples.map(row=>row.prices);
+          // Use the fixed seven-point scorer. Only completed checkpoints are rendered.
+          while(prices.length<7)prices.push(prices.at(-1));
+          pair=rules.map(r=>simulate(r,prices,true));
+          frame();
+          if(i<6)el('status').append(' Reading '+(i+1)+' of 7 · '+record.region.toUpperCase()+' slot '+record.samples.at(-1).slot);
+        }).catch(()=>{
+          if(controller.signal.aborted)return;
+          reset();
+          el('marketError').hidden=false;
+          el('marketError').textContent='Live round void. A valid price reading was missed. No result was recorded. Try again or play a recorded duel.';
+        });
+        return;
+      }
+      timer = setInterval(() => {
         i++;
         frame();
       }, 1500);

@@ -1,14 +1,14 @@
 # AGON · 17 December 2026
 
-[Play the practice build](https://play-agon.onrender.com) · [V9 program](https://explorer.solana.com/address/Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV?cluster=devnet) · [V9 upgrade receipt](https://explorer.solana.com/tx/5WRkheGcicaZ7UtNWD9W6XX8MxBfVW9CDwJLcqnzU3F5zHGTzKXg5SRmYJrkfthkri7Pdrxb4kHEsxWEJnffFMKR?cluster=devnet)
+[Play the practice build](https://play-agon.onrender.com) · [Devnet program](https://explorer.solana.com/address/Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV?cluster=devnet) · [V9 upgrade receipt](https://explorer.solana.com/tx/5WRkheGcicaZ7UtNWD9W6XX8MxBfVW9CDwJLcqnzU3F5zHGTzKXg5SRmYJrkfthkri7Pdrxb4kHEsxWEJnffFMKR?cluster=devnet)
 
 ## Release decision
 
 Ship the practice game. Keep live competitions disabled. V9 accepts 134-byte oracle accounts only. All eight feeds on each of Europe and Asia returned 144 bytes in this review. V10 recognizes the two observed layouts, checks the account discriminator and scale, and retains the exact feed key, owner, verification level, confidence, freshness and checkpoint checks. The additional trailing data is unused.
 
-V10 is a candidate. Do not present the prior V9 upgrade receipt as a match or a V10 deployment. V9 strategy and title accounts are compatible. V8 accounts remain incompatible.
+[V10 finalized at slot 534175724](https://explorer.solana.com/tx/31gxhSaknLfmWv149jsgXezYCMFdYTeL4xeN6Xkwue347Wq2J6gpDWGJWRKS2urAh8Nk7uM8UKhG8AmjEaHyX5eY?cluster=devnet). The executable matched the pinned 40,136 bytes. Do not present the prior V9 upgrade receipt as a match or a V10 deployment. V9 strategy and title accounts are compatible. V8 accounts remain incompatible.
 
-## Reproducible evidence
+## Pre-upgrade rehearsal and reproduction
 
 1. Run `npm ci`, install the packages from program/requirements.txt and Python Playwright with Chromium. Run `npm run review` with CHROME pointing at the Chromium executable if needed.
 2. Run `node devnet/readiness.cjs` and `AGON_REGION=as node devnet/readiness.cjs`. These validate a read, not the active contract version. The new decoder read all eight at EU slot 1344914347 and Asia slot 1355359119.

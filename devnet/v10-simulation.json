@@ -1,0 +1,36 @@
+{
+  "simulationOnly": true,
+  "program": "Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV",
+  "slot": 534198864,
+  "simulationMs": 292,
+  "packetBytes": 909,
+  "units": 19225,
+  "rentLamports": {
+    "strategy": 515000,
+    "title": 535600,
+    "match": 2018800
+  },
+  "matchState": "awaiting callback",
+  "logs": [
+    "Program 11111111111111111111111111111111 invoke [1]",
+    "Program 11111111111111111111111111111111 success",
+    "Program 11111111111111111111111111111111 invoke [1]",
+    "Program 11111111111111111111111111111111 success",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV invoke [1]",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV consumed 308 of 408700 compute units",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV success",
+    "Program 11111111111111111111111111111111 invoke [1]",
+    "Program 11111111111111111111111111111111 success",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV invoke [1]",
+    "Program 11111111111111111111111111111111 invoke [2]",
+    "Program 11111111111111111111111111111111 success",
+    "Program Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz invoke [2]",
+    "Program log: Idx: 16",
+    "Program 11111111111111111111111111111111 invoke [3]",
+    "Program 11111111111111111111111111111111 success",
+    "Program Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz consumed 13169 of 402946 compute units",
+    "Program Vrf1RNUjXmQGjmQrQLvJHs9SNkvDJEsRVFPkfSQUwGz success",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV consumed 18467 of 408242 compute units",
+    "Program Eo1kHxpmJdswf9aMqUFqQWMB5oWTeGBt1fDfX2nZmRPV success"
+  ]
+}

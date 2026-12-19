@@ -2,7 +2,7 @@
 
 [Play AGON](https://play-agon.onrender.com) · [Latest release and evidence](docs/RELEASE.md) · [Demo and user testing](docs/SUBMISSION.md)
 
-**Practice is available.** The on-chain V9 program rejects the newer oracle layout. The V10 upgrade candidate passed local replay and still requires wallet approval.
+**V10 is deployed on Solana devnet.** Play a recorded duel or use fresh prices with local scoring. Public unattended settlement remains unverified. [Review the evidence and remaining checks](docs/AUDIT.md).
 
 ![Practice arena](docs/AGON-start.png) ![Duel](docs/AGON-duel.png)
 

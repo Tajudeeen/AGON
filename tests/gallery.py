@@ -36,6 +36,12 @@ with sync_playwright() as pw:
           const tx=w.Transaction.from(packet);
           if(tx.instructions.length===1){
             const ix=tx.instructions[0];
+            if(ix.data[0]===4){
+              if(!ix.programId.equals(pid)||!tx.verifySignatures()||!ix.keys[2].pubkey.equals(receiver.publicKey)||
+                ix.data[1]!==2||ix.data[2]!==1)throw Error('wrong holder, crest or revision');
+              pair[1].data[1]=2;pair[1].data[72]=2;
+              return document.querySelector('#galleryReview a').href.split('/tx/')[1].split('?')[0];
+            }
             if(!tx.verifySignatures()||!ix.programId.equals(pid)||ix.data[0]!==5||
               !ix.keys[3].pubkey.equals(receiver.publicKey)||!ix.keys[2].pubkey.equals(k.publicKey))throw Error('bad transfer');
             pair[1].data.set(receiver.publicKey.toBytes(),40);pair[1].data[72]=1;
@@ -92,4 +98,12 @@ with sync_playwright() as pw:
     p.get_by_text('Accept and send with Phantom',exact=True).click(timeout=3000)
     p.wait_for_function("document.querySelector('#galleryStatus').textContent.includes('Transfer finalized')",timeout=6000)
     print('Two signatures verified, altered packet refused, holder changed and creator retained')
+    p.get_by_text('Choose the daily course · Holder only',exact=True).click()
+    p.select_option('#galleryList select','2')
+    p.get_by_text('Review course change',exact=True).click()
+    p.get_by_text('Change course with Phantom',exact=True).click(timeout=3000)
+    p.wait_for_function("document.querySelector('#galleryStatus').textContent.includes('Course change finalized')",timeout=6500)
+    p.get_by_text('Play Wolf daily course',exact=True).click()
+    p.wait_for_function("document.querySelector('#galleryStatus').textContent.includes('Refresh the course')",timeout=3500)
+    print('New holder changed course and stale snapshot was rejected')
     browser.close()
