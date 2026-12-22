@@ -30,9 +30,12 @@ with sync_playwright() as pw:
         action = page.locator("#grid select").nth(1)
         action.select_option(index=(int(action.evaluate("s => s.selectedIndex")) + 1) % 5)
         assert note.inner_text() != before
+        assert page.inner_text("#testRules").startswith("Rematch")
+        assert "Same rival" in page.inner_text("#ruleTip")
         button.click()
         button.click()
         msg = page.locator("#comparison").inner_text()
+        assert "Rule 1" in msg and "pts" in msg
         new = float(page.locator(".readout strong").first.inner_text())
         assert ("added" if new > old else "cost" if new < old else "unchanged") in msg
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

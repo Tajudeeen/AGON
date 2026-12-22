@@ -146,8 +146,20 @@
             const change=(pair[0].points[6]-oldScore)/10;
             const comparison=document.createElement("p");
             comparison.id="comparison";
-            comparison.textContent=Math.abs(change)<1e-7?"Your edit left your score unchanged.":
+            comparison.textContent=Math.abs(change)<0.5e-9?"Your edit left your score unchanged.":
               "Your edit "+(change>0?"added ":"cost ")+(Math.abs(change)<0.0001?"less than 0.0001":Math.abs(change).toFixed(4))+" points on these same prices.";
+            const details=document.createElement('span');
+            const edits=mine.flatMap((rule,k)=>{
+              const before=previous.mine[k];
+              if(before===rule)return [];
+              const label=n=>shortConditions[Math.floor(n/5)]+" · "+actions[n%5];
+              return ["Rule "+(k+1)+" · "+(Math.floor(before/5)===Math.floor(rule/5)
+                ?actions[before%5]+" → "+actions[rule%5]:label(before)+" → "+label(rule))];
+            });
+            const precision=Math.abs(change)<0.0001?9:4;
+            const balance=bp=>(1000+bp/10).toFixed(precision);
+            details.textContent=edits.join(" / ")+"  |  "+balance(oldScore)+" → "+balance(pair[0].points[6])+" pts";
+            comparison.append(details);
             el("status").prepend(comparison);
           }
           el("status").prepend(hint);
