@@ -31,7 +31,7 @@ function authenticate(entry, target = null) {
   return rules;
 }
 const total = (a) => a.reduce((x, y) => x + y, 0n);
-function portfolio(rules, prices) {
+function portfolio(rules, prices, observe) {
   // billionths of one simulated unit. Round down marked values and put target dust in cash.
   let v = 1000000000000n,
     peak = v,
@@ -42,11 +42,13 @@ function portfolio(rules, prices) {
     steps = [];
   const scale = 1000000000n;
   for (let i = 1; i <= 6; i++) {
+    const before = observe && pos.slice();
     const q = prices[i].map((p, j) => {
       let old = prices[i - 1][j];
       pos[j] = (pos[j] * p) / old;
       return ((p - old) * scale) / old;
     });
+    if (observe) observe(pos.map((x, j) => x - before[j]));
     v = total(pos);
     if (v > peak) peak = v;
     if (i === 6) {

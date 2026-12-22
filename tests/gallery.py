@@ -58,7 +58,21 @@ with sync_playwright() as pw:
           if(!checks++)throw Error('offline');
           return {value:[{confirmationStatus:'finalized',err:null}]};
         },
-        getProgramAccounts:async()=>[{account:pair[0],pubkey:strategy}],
+        getAccountInfo:async()=>pair[0],
+        getProgramAccounts:async(program,options)=>{
+          if(options.filters[0].dataSize!==656)return [{account:pair[0],pubkey:strategy}];
+          const m=B.alloc(656);m.set([2,7,0]);m.set(strategy.toBytes(),8);m.set(receiver.publicKey.toBytes(),40);
+          m.writeBigUInt64LE(1700000000n,72);
+          for(let i=0;i<35;i++)m.writeBigUInt64LE(100n,224+i*8);
+          for(const offset of [80,152]){
+            const rules=offset===80?[...pair[0].data.slice(1,4)]:[0,15,12];
+            const side=portfolio(rules,Array.from({length:7},()=>Array(5).fill(100n)));
+            [BigInt(side.final),side.peak,...side.positions].forEach((v,j)=>m.writeBigUInt64LE(v,offset+j*8));
+            m.set(rules,offset+64);m.set(side.steps.map(s=>s.rule??255),offset+67);
+          }
+          const invalid=B.from(m);invalid[2]=1;
+          return [m,invalid].map(data=>({account:{owner:pid,data},pubkey:w.Keypair.generate().publicKey}));
+        },
         getMultipleAccountsInfoAndContext:async()=>({context:{slot:10},value:pair})
       };
       window.solanaWeb3=new Proxy(w,{get:(obj,key)=>key==='Connection'?class{constructor(){return mock}}:obj[key]});
@@ -81,6 +95,17 @@ with sync_playwright() as pw:
     p.evaluate("()=>document.querySelector('#findTitles').click()")
     p.wait_for_selector('#galleryList button',timeout=3500)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+    p.click('#openInbox')
+    p.click('#refreshWatch')
+    p.wait_for_selector('#watchResults button',timeout=4000)
+    assert '1 complete' in p.inner_text('#watchResults') and '1 excluded' in p.inner_text('#watchResults')
+    p.click('#watchResults button')
+    assert p.evaluate('String(rivals[3][1])==="0,15,12"')
+    p.get_by_text('Unfollow',exact=True).click()
+    p.get_by_role('button',name='Follow',exact=True).click()
+    p.get_by_text('Share holder course',exact=True).click()
+    p.wait_for_selector('#galleryList input[readonly]',timeout=4000)
+    assert '#course=' in p.locator('#galleryList input[readonly]').first.input_value()
     p.click('#galleryList button')
     assert p.evaluate('enemy===3&&encodeRules(rivals[3][1])===encodeRules(mine)')
     p.click('#galleryList summary')

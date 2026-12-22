@@ -1,6 +1,9 @@
     function run(useFeed=false) {
       if (busy) return;
       const live=useFeed===true;
+      const day=today();
+      if(soundOn)enableAudio();
+      let lastLead=0;
       const startMs=Math.round(performance.now()-session.started);
       const rules=[mine.slice(),rivals[enemy][1].slice()];
       const controller=new AbortController();
@@ -30,7 +33,7 @@
           simulate(rivals[enemy][1], tapes[idx][1]),
         ],
         i = 0,
-        names = ["Rune", rivals[enemy][0]];
+        names = [strategyName(), rivals[enemy][0]];
       function frame() {
         let cap = Math.max(
           0.1,
@@ -44,7 +47,7 @@
         portraits.dataset.lead=tied?"tie":gapNow>0?"left":"right";
         el("arena").innerHTML =
           '<div class="chart"><div class="lead">'+(i===6?"Final":leader)+'</div><div class="readout">'+pair.map((p,z)=>
-            '<div><span>'+(z?names[z]:'You · Rune')+' · pts</span><strong>'+pointText(p.points[i])+'</strong></div>').join('')+
+            '<div><span>'+(z?names[z]:'You · '+names[0])+' · pts</span><strong>'+pointText(p.points[i])+'</strong></div>').join('')+
           '</div><svg aria-hidden="true" viewBox="0 0 700 235" preserveAspectRatio="none">' +
           [22, 70, 118, 166, 214]
             .map((y) => '<path stroke="#ffffff22" d="M20 ' + y + 'h660"/>')
@@ -63,6 +66,11 @@
             )
             .join("") +
           "</svg></div>";
+        const sign=tied?0:Math.sign(gapNow);
+        const flip=sign&&lastLead&&sign!==lastLead;
+        if(sign)lastLead=sign;
+        drawGains(pair[0].gains[i],flip?leader+" · Lead changed":i===6?leader:"");
+        if(i===6||flip)tone(sign);
         if(i<6){
           const moves=pair.map((p,z)=>'<div><small>'+names[z]+'</small> '+(i?p.log[i-1].split(" → ")[1]:"Ready")+'</div>');
           el("arena").insertAdjacentHTML("beforeend",'<div class="moves">'+moves.join("")+'</div>');
@@ -202,7 +210,7 @@
             el('go').onclick=setup;el('swap').disabled=false;
             return;
           }
-          records.unshift({day:today(),version:"R2",source:enemy===3?publication(rivals[3][2]):null,
+          records.unshift({day,version:"R2",source:enemy===3?publication(rivals[3][2]):null,
             msg,
             t: tapes[idx][0],
             enemy,
@@ -212,6 +220,7 @@
           });
           records = records.slice(0, 40);
           save("log", records);
+          recordCrown(day,pair);
           el("go").textContent = "Rematch · New prices →";
           el("go").onclick = () => {
             idx = (idx + 1) % tapes.length;

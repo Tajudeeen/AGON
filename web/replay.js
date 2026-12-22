@@ -100,7 +100,24 @@
         track.append(b);
       });
       select(6);
+      el("replyURL").hidden=true;
+      el("sendBack").textContent="Copy return link";
+      el("sendBack").onclick=()=>copyClubLink("return",code,"replyURL",el("sendBack"));
+      let playing;
+      function stop(){
+        clearInterval(playing);playing=null;
+        el("slow").textContent="Slow replay";
+      }
+      track.onclick=stop;
+      el("review").onclose=stop;
+      el("slow").onclick=()=>{
+        if(playing)return stop();
+        let step=1;select(step);
+        el("slow").textContent="Stop replay";
+        playing=setInterval(()=>{select(++step);if(step===6)stop()},2500);
+      };
       el("rematch").onclick = () => {
+        if(versions().some(v=>v.code===encodeRules(right)))mine=[...right];
         idx = windowId;
         rivals[3] = ["Echo", [...left]];
         enemy = 3;

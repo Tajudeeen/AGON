@@ -74,9 +74,16 @@ async function signAndSend(connection,signer,instructions,stage,save){
  assert.equal(value.err,null,stage+' failed');
  return signature;
 }
-const {withJournal,once,matchesCheckpoint,scheduleAnchor}=require('./recovery.cjs');
+const {withJournal,once,matchesCheckpoint,scheduleAnchor,observationAudit,supervise}=require('./recovery.cjs');
 async function runJournal(file,params){
  return withJournal(file,state=>duel({...params,...state}));
+}
+async function runSupervised(file,params){
+ return withJournal(file,async({previous,save})=>{
+  let persisted=previous;
+  const checkpoint=async state=>{await save(state);persisted=structuredClone(state)};
+  return supervise(()=>duel({...params,previous:structuredClone(persisted),save:checkpoint}),()=>persisted,wait);
+ });
 }
 async function duel({base,er,player,operator,strategy,title,rules,validator,intervalSlots,feeLimit,budget,save,previous}){
  assert(typeof save==='function','durable receipt sink required');
@@ -203,6 +210,9 @@ async function duel({base,er,player,operator,strategy,title,rules,validator,inte
     candidates.push(row);await persist();
    }
    if(match.data[1]>i){
+    const audit=observationAudit(match.data,i,candidates,quotes,record.start);
+    record.observations??={};
+    record.observations[i]={audit,rows:candidates};
     const chosen=candidates.find(r=>matchesCheckpoint(match.data,i,quotes(r),record.start));
     assert(chosen,'missing independent evidence for stored checkpoint');
     tape.push(chosen);delete record.candidates;await persist();break;
@@ -234,4 +244,4 @@ async function duel({base,er,player,operator,strategy,title,rules,validator,inte
  assert(record.final,'return pending, inspect receipt');
  await persist();return record;
 }
-module.exports={runJournal,verifyRegion,prepare,duel,verifyProgram,signAndSend,snapshot};
+module.exports={runSupervised,runJournal,verifyRegion,prepare,duel,verifyProgram,signAndSend,snapshot};

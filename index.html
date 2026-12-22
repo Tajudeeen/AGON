@@ -578,6 +578,23 @@
       .builderBar {font-size:13px}
       #verify summary {padding:6px 0}
     }
+    #studio button,#inbox button,#review button.linkTool {margin:5px 4px 4px 0}
+    #studio input,#galleryList input[readonly],#replyURL {width:100%;padding:10px;color:#fff;background:#100f19;border:1px solid #55476d;border-radius:9px;font:16px monospace}
+    #studio form,#inbox form {float:right}
+    #studio h2,#inbox h2 {font-size:23px;letter-spacing:-1px;min-height:48px;display:flex;align-items:center}
+    #snapshot {background:#dffa77;color:#16121d}
+    .title {max-width:91%}
+    .title h2,.readout span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+    .readout div {min-width:0;max-width:50%}
+    .readout span {display:block}
+    .moves div,#grid b {overflow-wrap:anywhere}
+    #studio input,#inbox input,#review input {max-width:100%}
+    #versions p,#returns p,#watchResults p {border-top:1px solid #ffffff26;padding-top:10px;overflow-wrap:anywhere}
+    #contribution {margin:12px 0;font-variant-numeric:tabular-nums}
+    .gains {display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:clamp(10px,3vw,14px);text-align:center}
+    .gains span {background:#ffffff09;padding:8px 0;border-radius:8px}
+    .gains i {display:block;margin:5px auto;height:4px;border-radius:4px;transition:width .45s}
+    @media(prefers-reduced-motion:reduce){.gains i{transition:none}}
     #daily {padding:14px 0}
     #daily small {color:#dfceff}
     #daily button {margin:6px 4px 0 0}
@@ -631,6 +648,7 @@
       <button id="swap" onclick="change()">Switch rival ⇄</button>
     </div>
     <div id="portraits" hidden></div><div class="arena" id="arena"></div>
+    <section id="contribution" hidden><small id="swing" aria-live="polite"></small><div class="gains"></div></section>
     <div class="assets">
       <small>Basket</small> BTC <b>/</b> ETH <b>/</b> SOL <b>/</b> XRP
       <b>/</b> DOGE
@@ -666,6 +684,10 @@
       <p id="dailyStats"></p>
       <button id="dailyPlay">Play today’s course</button>
       <button id="galleryJump" onclick="el('chainTitles').open=true;el('chainTitles').querySelector('summary').focus()">Find a rival</button>
+      <p id="crown"></p>
+      <button id="saveStyle">Strategy studio</button>
+      <button id="openInbox">Inbox</button>
+      <button id="sound" aria-pressed="false">Sound off</button>
     </section>
     <section id="builder" aria-labelledby="buildTitle">
       <small>01 &nbsp; / &nbsp; Play style</small>
@@ -831,6 +853,28 @@
       Short codes are unsigned. A signed link proves wallet approval of these rules. Anyone can copy them.
     </p>
   </dialog>
+  <dialog id="studio" aria-labelledby="studioTitle">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="studioTitle">Strategy studio</h2>
+    <p id="currentRules"></p>
+    <label>Strategy name <input id="alias" maxlength="14" placeholder="Rune"></label>
+    <button id="snapshot">Save version</button>
+    <p id="studioNote" role="status"></p>
+    <p>Save up to 30 versions on this device. Challenge links reveal your rules and lock in the current price window. Anyone with the link can play while you’re away.</p>
+    <input id="challengeURL" readonly hidden aria-label="Challenge link">
+    <div id="versions"></div>
+  </dialog>
+  <dialog id="inbox" aria-labelledby="inboxTitle">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="inboxTitle">Rival inbox</h2>
+    <small>Devnet · followed strategies</small>
+    <p>Follow a published rival in the gallery. Refresh to check matches played while you were away.</p>
+    <button id="refreshWatch">Refresh matches</button>
+    <div id="watchResults" aria-live="polite"></div>
+    <h3>Practice replies</h3>
+    <p>Open a returned replay link to save it here for your current or saved rules. Anyone can generate one. Player identity is unverified.</p>
+    <div id="returns"></div>
+  </dialog>
   <dialog id="review" aria-labelledby="outcome">
     <div class="row"><small>Practice / Rules v1</small><button onclick="el('review').close()">Close</button></div>
     <h3 id="outcome"></h3>
@@ -840,6 +884,8 @@
     <div id="lead"></div>
     <div class="key"><span class="v">↑ Challenger</span><span class="l">↓ Rival</span></div>
     <div aria-live="polite">
+      <button class="linkTool" id="slow">Slow replay</button><button class="linkTool" id="sendBack">Copy return link</button>
+      <input id="replyURL" hidden readonly aria-label="Replay link">
       <p id="beat"></p>
       <div id="decisions"></div>
     </div>
@@ -871,7 +917,7 @@
     const recordedId = tapes.length;
     tapes.push(["16 Dec 2026 13:18:12",[["4391385293296","137342878299","5507992441","73350795","4358556"],["4388682401690","137314176419","5504222526","73360723","4358465"],["4387413325666","137286828455","5502138182","73344239","4357607"],["4388191591135","137291906350","5501638260","73340389","4357566"],["4383346832385","137162477849","5496726835","73270394","4352603"],["4387489154623","137285295951","5502105292","73361705","4357917"],["4388112195308","137311266958","5503396635","73402310","4357621"]]]);
     const total = a => a.reduce((x,y)=>x+y,0n);
-    function portfolio(rules, prices) {
+    function portfolio(rules, prices, observe) {
   // billionths of one simulated unit. Round down marked values and put target dust in cash.
   let v = 1000000000000n,
     peak = v,
@@ -882,11 +928,13 @@
     steps = [];
   const scale = 1000000000n;
   for (let i = 1; i <= 6; i++) {
+    const before = observe && pos.slice();
     const q = prices[i].map((p, j) => {
       let old = prices[i - 1][j];
       pos[j] = (pos[j] * p) / old;
       return ((p - old) * scale) / old;
     });
+    if (observe) observe(pos.map((x, j) => x - before[j]));
     v = total(pos);
     if (v > peak) peak = v;
     if (i === 6) {
@@ -1165,7 +1213,24 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         track.append(b);
       });
       select(6);
+      el("replyURL").hidden=true;
+      el("sendBack").textContent="Copy return link";
+      el("sendBack").onclick=()=>copyClubLink("return",code,"replyURL",el("sendBack"));
+      let playing;
+      function stop(){
+        clearInterval(playing);playing=null;
+        el("slow").textContent="Slow replay";
+      }
+      track.onclick=stop;
+      el("review").onclose=stop;
+      el("slow").onclick=()=>{
+        if(playing)return stop();
+        let step=1;select(step);
+        el("slow").textContent="Stop replay";
+        playing=setInterval(()=>{select(++step);if(step===6)stop()},2500);
+      };
       el("rematch").onclick = () => {
+        if(versions().some(v=>v.code===encodeRules(right)))mine=[...right];
         idx = windowId;
         rivals[3] = ["Echo", [...left]];
         enemy = 3;
@@ -1246,7 +1311,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         '</svg><div class="title"><small>' +
         (i ? "Rival / 0" + (enemy + 1) : "You / 01") +
         "</small><h2>" +
-        (i ? rivals[enemy][0] : "Rune") +
+        (i ? rivals[enemy][0] : strategyName()) +
         "</h2></div></div>"
       );
     }
@@ -1464,6 +1529,71 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         catch(e){status.textContent=e.message+(pending?' Use Check publication to resume.':'')}
         finally{active=false}
       }
+      async function matchHistory(ctx,strategy){
+        const key=new ctx.w.PublicKey(strategy);
+        const original=await ctx.rpc.getAccountInfo(key,'finalized');
+        const rows=await ctx.rpc.getProgramAccounts(ctx.program,{commitment:'finalized',filters:[{dataSize:656},{memcmp:{offset:8,bytes:strategy}}]});
+        const counts=[0,0,0],players=new Set(),history=[];
+        let voids=0,pending=0,invalid=0;
+        for(const {account,pubkey} of rows){
+          if(account.data[0]===3){voids++;continue}
+          if([1,4].includes(account.data[0])){pending++;continue}
+          try{
+            const item=await replayAccount(ctx,account,original);
+            if(!item?.strategy.equals(key)||!Number.isFinite(new Date(item.start*1000).valueOf()))throw Error();
+            counts[item.result]++;players.add(item.player);history.push({...item,pubkey,attack:[...account.data.subarray(216,219)]});
+          }catch{invalid++}
+        }
+        return {counts,players,history,voids,pending,invalid};
+      }
+      const followed=()=>clubList("following").filter(k=>typeof k==="string"&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k)).slice(0,5);
+      el("refreshWatch").onclick=async()=>{
+        const out=el("watchResults"),keys=followed();
+        if(!keys.length){out.textContent="Follow a strategy in Find a rival first.";return}
+        el("refreshWatch").disabled=true;
+        out.textContent="Checking finalized matches…";
+        try{
+          const ctx=await connect();
+          out.textContent="Recomputed from devnet accounts. Price timing remains unverified.";
+          for(const key of keys){
+            const heading=node("p","");
+            heading.append(explorer("address",key,key.slice(0,8)+" ↗"));out.append(heading);
+            try{
+              const {history,voids,pending,invalid}=await matchHistory(ctx,key);
+              heading.append(" · "+history.length+" complete · "+pending+" pending · "+voids+" void · "+invalid+" excluded");
+              for(const h of history.sort((a,b)=>b.start-a.start).slice(0,10)){
+                const row=node("p",""),id=String(h.pubkey);
+                row.append(explorer("address",id,new Date(h.start*1000).toISOString().slice(0,16).replace("T"," ")+" UTC ↗"),
+                  " · "+["Draw","Defender won","Challenger won"][h.result]+" · "+h.player.slice(0,8)+"… ",
+                  clubButton("Practice vs challenger",()=>{
+                    if(busy)return;
+                    rivals[3]=["Echo",h.attack];enemy=3;idx=recordedId;
+                    el("inbox").close();setup();window.scrollTo(0,0);
+                  }));
+                out.append(row);
+              }
+            }catch{heading.append(" · Match history unavailable. Refresh to retry.")}
+          }
+        }catch{out.textContent="Devnet unavailable. Your follows are saved. Try refreshing later."}
+        finally{el("refreshWatch").disabled=false}
+      };
+      // Opening a link never connects a wallet or requests a signature.
+      if(location.hash.startsWith("#course=")){
+        const confirm=node("button","Check holder course");
+        el("daily").prepend(confirm);
+        confirm.onclick=()=>run(async ctx=>{
+          const [key,title,day,crest,revision,...extra]=new URLSearchParams(location.hash.slice(1)).get("course").split(".");
+          confirm.textContent="Course unavailable · Retry";
+          if(extra.length||day!==String(today()))throw Error("Course expired.");
+          const fresh=await titleState(ctx,new ctx.w.PublicKey(key),new ctx.w.PublicKey(title));
+          if(busy||day!==String(today())||crest!==String(fresh.crest)||revision!==base58(fresh.revision))throw Error("Course changed or expired.");
+          rivals[3]=[crests[fresh.crest],[...fresh.s.data.subarray(1,4)],{
+            strategy:key,title,creator:base58(fresh.s.data.subarray(8,40)),crest:crests[fresh.crest]}];
+          enemy=3;idx=dailyIndex(fresh.crest);setup();window.scrollTo(0,0);
+          el("status").append(" Holder course checked · Local practice.");
+          confirm.textContent="Check holder course";status.textContent="Course checked.";
+        });
+      }
       let directUntil=0;
       async function directory(){
         // A public snapshot is for browsing only. Never use it to authorize a write.
@@ -1533,20 +1663,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             profile.onclick=()=>run(async ctx=>{
               report.textContent='Reading finalized matches…';
               try{
-                const key=new ctx.w.PublicKey(strategy);
-                const original=await ctx.rpc.getAccountInfo(key,'finalized');
-                const rows=await ctx.rpc.getProgramAccounts(ctx.program,{commitment:'finalized',filters:[{dataSize:656},{memcmp:{offset:8,bytes:strategy}}]});
-                const counts=[0,0,0],players=new Set(),history=[];
-                let voids=0,pending=0,invalid=0;
-                for(const {account,pubkey} of rows){
-                  if(account.data[0]===3){voids++;continue}
-                  if([1,4].includes(account.data[0])){pending++;continue}
-                  try{
-                    const item=await replayAccount(ctx,account,original);
-                    if(!item?.strategy.equals(key)||!Number.isFinite(new Date(item.start*1000).valueOf()))throw Error();
-                    counts[item.result]++;players.add(item.player);history.push({...item,pubkey});
-                  }catch{invalid++}
-                }
+                const {counts,players,history,voids,pending,invalid}=await matchHistory(ctx,strategy);
                 report.replaceChildren(node('p',counts[1]+' wins · '+counts[0]+' draws · '+counts[2]+' losses · '+players.size+' challenger wallets'),
                   node('p',voids+' void · '+pending+' pending · '+invalid+' excluded. Finalized account calculations only. Timing fairness is unverified.'));
                 for(const h of history.sort((a,b)=>b.start-a.start)){
@@ -1556,7 +1673,26 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
                 status.textContent='Record checked. Local practice is excluded.';
               }catch(e){report.textContent='Record unavailable. Retry when devnet responds.';throw e}
             });
-            card.append(profile,report);
+            const follow=node("button",followed().includes(strategy)?"Unfollow":"Follow");
+            follow.onclick=()=>{
+              const keys=followed(),remove=keys.includes(strategy);
+              if(!remove&&keys.length>=5){report.textContent="Follow up to five. Unfollow a rival first.";return}
+              save("following",remove?keys.filter(k=>k!==strategy):[...keys,strategy]);
+              const watching=followed().includes(strategy);
+              follow.textContent=watching?"Unfollow":"Follow";
+              report.textContent=watching===remove?"Storage unavailable.":watching?"Following. Open Inbox to check for matches.":"Removed from inbox.";
+              el("watchResults").replaceChildren();
+            };
+            const link=node("input","");link.readOnly=true;link.hidden=true;link.setAttribute("aria-label","Course link");
+            link.id="host-"+strategy;link.style.maxWidth="100%";
+            const share=node("button","Share holder course");
+            share.onclick=()=>run(async ctx=>{
+              const fresh=await titleState(ctx,new ctx.w.PublicKey(strategy),new ctx.w.PublicKey(title));
+              const value=[strategy,title,today(),fresh.crest,base58(fresh.revision)].join(".");
+              await copyClubLink("course",value,link.id,share);
+              status.textContent="Course link expires at midnight UTC or when the title changes.";
+            });
+            card.append(profile,follow,report,share,link);
             card.append(daily,titleTools(strategy,title),hostTools(strategy,title,t[1]));
             cards.append(card);
           }
@@ -1805,7 +1941,10 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         remember(null);
         transport.clear();
         directUntil=Date.now()+20000;
-        status.textContent='Strategy and title verified. Browse to see your rules.';
+        const subscriptions=followed();
+        if(subscriptions.length<5&&!subscriptions.includes(String(address)))save("following",[String(address),...subscriptions]);
+        status.textContent="Strategy and title verified. "+(followed().includes(String(address))?
+          "Refresh your inbox for returned matches.":"Browse to see your rules.");
       }
       el('issueTitle').onclick=()=>run(async({w,rpc,program})=>{
         if(pending)return recover({w,rpc,program});
@@ -1910,7 +2049,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     function setup(keepRetry=false) {
       const retry=keepRetry===true && el("testRules").dataset.retry==="yes";
       delete el("testRules").dataset.retry;
-      mode("home");dailyStats();
+      mode("home");dailyStats();showCrown();el("contribution").hidden=true;
       origin(el("origin"),enemy===3&&publication(rivals[3][2]));
       el("marketLabel").hidden=el("marketError").hidden=true;
       el("tape").hidden=false;
@@ -1932,7 +2071,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       el("swap").disabled = false;
       el("arena").innerHTML = side(0) + side(1) + '<div class="vs">VS</div>';
       el("status").innerHTML =
-        '<p class="goal">You’re Rune. Your rules trade five coins automatically at recorded prices. Start with <strong>1,000 points</strong> each and finish ahead of '+rivals[enemy][0]+' to win.</p>' ;
+        '<p class="goal">You’re '+strategyName()+'. Your rules trade five coins automatically at recorded prices. Start with <strong>1,000 points</strong> each and finish ahead of '+rivals[enemy][0]+' to win.</p>' ;
       if (encodeRules(mine)===encodeRules(rivals[enemy][1])) {
         el("status").innerHTML='<p>Your rules match '+rivals[enemy][0]+' exactly. Change one action below to avoid a guaranteed draw.</p>';
       }
@@ -1982,8 +2121,12 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       return integerScore(rules,p);
     }
     function integerScore(rules,p){
-        const {steps,final} = portfolio(rules,p.map(row=>row.map(BigInt)));
+        const gains=[Array(5).fill(0n)];
+        const {steps,final} = portfolio(rules,p.map(row=>row.map(BigInt)),delta=>{
+          gains.push(gains.at(-1).map((v,j)=>v+delta[j]));
+        });
         return {
+          gains:gains.map(row=>row.map(v=>Number(v)/1e9)),
           points:[0,...[...steps.map(s=>s.value),final].map(v=>Number(BigInt(v)-1000000000000n)/1e8)],
           log:steps.map(s=>(s.rule===null?"No trigger":conds[Math.floor(s.rule/5)])+" → "+actions[s.action])
         };
@@ -2123,10 +2266,151 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     }
     // END FORWARD
 // END MODULE market
+// MODULE club
+    function clubList(key){
+      const data=load(key,[]);
+      return Array.isArray(data)?data:[];
+    }
+    const validAlias=name=>typeof name==="string"&&/^[a-zA-Z0-9][a-zA-Z0-9 _-]{0,13}$/.test(name);
+    function versions(){
+      return clubList("versions").filter(v=>v&&validAlias(v.name)&&decodeRules(v.code)&&Number.isSafeInteger(v.n)).slice(0,30);
+    }
+    function strategyName(){
+      return versions().find(v=>v.code===encodeRules(mine))?.name||"Rune";
+    }
+    function clubButton(label,click){
+      const b=document.createElement("button");b.textContent=label;b.onclick=click;return b;
+    }
+    async function copyClubLink(key,value,id,button){
+      const field=el(id);
+      const url=location.protocol==="file:"?"https://play-agon.onrender.com/":location.href.split("#")[0];
+      field.value=url+"#"+key+"="+encodeURIComponent(value);
+      field.hidden=false;field.select();
+      try{await navigator.clipboard.writeText(field.value);button.textContent="Copied"}
+      catch{button.textContent="Select link";field.focus();field.select()}
+    }
+    function card(v){
+      const canvas=document.createElement("canvas");
+      canvas.width=1080;canvas.height=640;
+      const c=canvas.getContext("2d");
+      c.fillStyle="#160e29";c.fillRect(0,0,1080,640);
+      c.fillStyle="#bf96ff";c.font="bold 34px sans-serif";
+      c.fillText("AGON    /    PRACTICE                         VERSION "+v.n,60,85);
+      c.fillStyle="#dffa77";c.font="bold 90px sans-serif";c.fillText(v.name,60,210,940);
+      c.font="36px sans-serif";c.fillStyle="#fff";
+      decodeRules(v.code).forEach((r,i)=>c.fillText((i+1)+"    "+shortConditions[Math.floor(r/5)]+"  →  "+actions[r%5],60,305+i*72,950));
+      c.fillStyle="#dffa77";c.fillText(v.code+"    /    play-agon.onrender.com",60,565);
+      const a=document.createElement("a");a.href=canvas.toDataURL();a.download=v.code+".png";a.click();
+    }
+    function showVersions(){
+      const box=el("versions");box.replaceChildren();
+      for(const v of versions()){
+        const row=document.createElement("p");
+        row.append(v.name+" · v"+v.n+" · "+v.code,document.createElement("br"),
+          clubButton("Restore",()=>{mine=decodeRules(v.code);save("rules",mine);el("studio").close();setup()}),
+          clubButton("Challenge",e=>copyClubLink("face",[v.code,idx,v.name].join("."),"challengeURL",e.currentTarget)),
+          clubButton("Save card",()=>card(v)));
+        box.append(row);
+      }
+    }
+    el("saveStyle").onclick=()=>{
+      el("alias").value=strategyName();el("challengeURL").hidden=true;
+      el("currentRules").textContent=encodeRules(mine)+" · "+mine.map(r=>actions[r%5]).join(" / ");
+      el("studioNote").textContent="";showVersions();el("studio").showModal();
+    };
+    el("snapshot").onclick=()=>{
+      const name=el("alias").value.trim(),note=el("studioNote"),code=encodeRules(mine),old=versions();
+      if(!validAlias(name)){note.textContent="Use 1–14 letters or numbers. Spaces, _ and - are allowed after the first character.";return}
+      const n=1+(old.find(v=>v.name===name)?.n||0);
+      save("versions",[{name,code,n},...old].slice(0,30));
+      if(versions()[0]?.code!==code||versions()[0]?.n!==n||strategyName()!==name){note.textContent="Storage unavailable.";return}
+      note.textContent=name+" v"+n+" saved here.";showVersions();setup();
+    };
+    function openClubLink(){
+      if(!/^#(face|return)=/.test(location.hash))return;
+      const params=new URLSearchParams(location.hash.slice(1));
+      if(params.has("face")){
+        const [code,key,name,...rest]=params.get("face").split(".");
+        if(rest.length||!validAlias(name)||!decodeRules(code)||!/^\d{1,3}$/.test(key)||!tapes[+key]){
+          el("status").textContent="Invalid challenge. Practice is available.";return;
+        }
+        idx=+key;enemy=3;rivals[3]=[name,decodeRules(code)];setup();
+        el("status").append(" Shared practice · Unverified name. Use Share replay to send your result back.");
+      }else if(params.has("return")){
+        const code=params.get("return"),r=code.length<200&&parseReplay(code);
+        if(!r){el("status").textContent="Invalid replay link. No reply saved.";return}
+        const target=encodeRules(r.right);
+        if(target===encodeRules(mine)||versions().some(v=>v.code===target)){
+          save("returns",[code,...clubList("returns").filter(c=>c!==code)].slice(0,30));
+        }
+        openReplay(r);
+      }
+    }
+    el("openInbox").onclick=()=>{
+      const box=el("returns");box.textContent="No replies yet.";
+      const replies=clubList("returns").filter(c=>typeof c==="string").map(parseReplay).filter(Boolean);
+      if(replies.length)box.replaceChildren();
+      replies.forEach(r=>{
+        const row=document.createElement("p");
+        row.append(encodeRules(r.right)+" · "+resultLabel(r.sides[1].points[6]-r.sides[0].points[6],["Defender","Challenger"],r.code.startsWith("R1"))+" ",
+          clubButton("Review",()=>{el("inbox").close();openReplay(r)}));
+        box.append(row);
+      });
+      el("inbox").showModal();
+    };
+    function recordCrown(day,pair){
+      if(idx!==(day*7)%recordedId||enemy!==day%3)return;
+      const best=load("crown",null),points=pair[0].points[6];
+      if(points<=pair[1].points[6]||(best?.day===day&&best.points>=points))return;
+      save("crown",{day,points,code:encodeRules(mine)});
+      const p=document.createElement("p");p.textContent="King of the Arena · New daily best on this device";
+      el("status").append(p);
+    }
+    function showCrown(){
+      const best=load("crown",null);
+      el("crown").textContent=best?.day===today()&&Number.isFinite(best.points)?
+        "King of the Arena · "+best.code+" · "+pointText(best.points)+" pts on this device":
+        "Beat today’s rival to claim the crown on this device.";
+    }
+    let soundOn=false,audioCtx;
+    function enableAudio(){
+      try{audioCtx??=new AudioContext();audioCtx.resume().catch(()=>{})}catch{}
+    }
+    el("sound").onclick=()=>{
+      soundOn=!soundOn;if(soundOn)enableAudio();
+      el("sound").textContent=soundOn?"Sound on":"Sound off";
+      el("sound").setAttribute("aria-pressed",String(soundOn));
+    };
+    function tone(sign){
+      if(!soundOn||!audioCtx)return;
+      const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),t=audioCtx.currentTime;
+      osc.frequency.value=440;osc.frequency.linearRampToValueAtTime(440+sign*160,t+.16);
+      gain.gain.value=.045;gain.gain.exponentialRampToValueAtTime(.001,t+.2);
+      osc.connect(gain).connect(audioCtx.destination);osc.start();osc.stop(t+.21);
+    }
+    function drawGains(values,label){
+      const box=el("contribution"),grid=box.querySelector(".gains");box.hidden=false;
+      el("swing").textContent=(label?label+" · ":"")+"Your point change by coin";
+      const scale=Math.max(.000001,...values.map(Math.abs));
+      ["BTC","ETH","SOL","XRP","DOGE"].forEach((name,j)=>{
+        let col=grid.children[j];
+        if(!col){
+          col=document.createElement("span");
+          col.append(name,document.createElement("i"),document.createTextNode(""));grid.append(col);
+        }
+        const v=values[j],bar=col.children[0];
+        bar.style.width=Math.abs(v)/scale*90+"%";bar.style.background=v<0?"#ff9caf":"#dffa77";
+        col.lastChild.data=(v>0?"+":"")+v.toFixed(4);
+      });
+    }
+// END MODULE club
 // MODULE arena
     function run(useFeed=false) {
       if (busy) return;
       const live=useFeed===true;
+      const day=today();
+      if(soundOn)enableAudio();
+      let lastLead=0;
       const startMs=Math.round(performance.now()-session.started);
       const rules=[mine.slice(),rivals[enemy][1].slice()];
       const controller=new AbortController();
@@ -2156,7 +2440,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           simulate(rivals[enemy][1], tapes[idx][1]),
         ],
         i = 0,
-        names = ["Rune", rivals[enemy][0]];
+        names = [strategyName(), rivals[enemy][0]];
       function frame() {
         let cap = Math.max(
           0.1,
@@ -2170,7 +2454,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
         portraits.dataset.lead=tied?"tie":gapNow>0?"left":"right";
         el("arena").innerHTML =
           '<div class="chart"><div class="lead">'+(i===6?"Final":leader)+'</div><div class="readout">'+pair.map((p,z)=>
-            '<div><span>'+(z?names[z]:'You · Rune')+' · pts</span><strong>'+pointText(p.points[i])+'</strong></div>').join('')+
+            '<div><span>'+(z?names[z]:'You · '+names[0])+' · pts</span><strong>'+pointText(p.points[i])+'</strong></div>').join('')+
           '</div><svg aria-hidden="true" viewBox="0 0 700 235" preserveAspectRatio="none">' +
           [22, 70, 118, 166, 214]
             .map((y) => '<path stroke="#ffffff22" d="M20 ' + y + 'h660"/>')
@@ -2189,6 +2473,11 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             )
             .join("") +
           "</svg></div>";
+        const sign=tied?0:Math.sign(gapNow);
+        const flip=sign&&lastLead&&sign!==lastLead;
+        if(sign)lastLead=sign;
+        drawGains(pair[0].gains[i],flip?leader+" · Lead changed":i===6?leader:"");
+        if(i===6||flip)tone(sign);
         if(i<6){
           const moves=pair.map((p,z)=>'<div><small>'+names[z]+'</small> '+(i?p.log[i-1].split(" → ")[1]:"Ready")+'</div>');
           el("arena").insertAdjacentHTML("beforeend",'<div class="moves">'+moves.join("")+'</div>');
@@ -2328,7 +2617,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             el('go').onclick=setup;el('swap').disabled=false;
             return;
           }
-          records.unshift({day:today(),version:"R2",source:enemy===3?publication(rivals[3][2]):null,
+          records.unshift({day,version:"R2",source:enemy===3?publication(rivals[3][2]):null,
             msg,
             t: tapes[idx][0],
             enemy,
@@ -2338,6 +2627,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
           });
           records = records.slice(0, 40);
           save("log", records);
+          recordCrown(day,pair);
           el("go").textContent = "Rematch · New prices →";
           el("go").onclick = () => {
             idx = (idx + 1) % tapes.length;
@@ -2497,7 +2787,7 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
     if (captures.length) inspectRound(0);
     // A second invitation opened in this tab must never retain the first issuer.
     window.addEventListener("hashchange",()=>{
-      if (location.hash.startsWith("#duel=") || verifiedInvite) location.reload();
+      if (/^#(duel|face|return|course)=/.test(location.hash) || verifiedInvite) location.reload();
     });
     /* BEGIN TITLE EXAMPLE */ const titleExample={"strategy":"EU81ED3zmzyxp72uA2wYMu3sR4pJLULnQbLKtsJysoET","title":"E1Zj1smJ7LEy64Vdv4RXM2J142v86GLVjR3REY4NsTFh","timeline":[{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","crest":"Wolf","revision":0},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"9P5opHauX2DeQcmXb2KrFGnPaR7URT92FMu7G2hG9Xuq","crest":"Wolf","revision":1},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"9P5opHauX2DeQcmXb2KrFGnPaR7URT92FMu7G2hG9Xuq","crest":"Owl","revision":2},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"G7UseQYnAWzNT13WK8FZhsL8UnQSm9JjoSATLxvhZnhC","crest":"Owl","revision":3},{"rules":[7,12,1],"creator":"orCNZbex2WJDLKS4Lc8yVBB778EYQjGm45y3uc2Ewth","holder":"G7UseQYnAWzNT13WK8FZhsL8UnQSm9JjoSATLxvhZnhC","crest":"Stag","revision":4}],"rounds":[{"challenger":"6yLt7c85p5JrrTSUZPF9EZzGXN6B8pJH213jbEMztNRj","address":"DxJ9uhUqbM59AkSjHTtmdaBxWDHHSBKjLQitBVu7Q92z","winner":"challenger","shift":0},{"challenger":"E4CMgsNKHgCNiL5pJq4m5BioEsodNWthRxnm6pihfE78","address":"A8NxLgNJmQ9Eue429mRZuL6EWYB5zNFXyhCpyok3d1n8","winner":"challenger","shift":86400}]}; /* END TITLE EXAMPLE */
     const art={
@@ -2540,5 +2830,6 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
       el("heading").scrollIntoView({block:"start"});
     };
     readInvite();
+    openClubLink();
   </script>
 </html>

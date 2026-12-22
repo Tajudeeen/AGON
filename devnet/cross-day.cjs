@@ -31,6 +31,18 @@ async function verify(base,record){
   sponsor:pk(operator),authority:pk(operator),cranker:pk(operator),
   currentSlot:1n,intervalSlots:1n,iterations:1n,feeLimit:1n,budget:1n};
  const {outcome}=finishDraw(o,{...m,address},Buffer.from(entropy,'hex'),tape);
+ // Keep old records replayable, but never silently treat missing reads as clean.
+ const {catalog}=require('../program/draw.cjs');
+ const {select}=require('../program/draw_client.cjs');
+ const {decode}=require('./feeds.cjs');
+ const {observationAudit}=require('../program/recovery.cjs');
+ const feeds=catalog.map(x=>pk(x.address));
+ const indices=select(Buffer.from(entropy,'hex')).map(x=>catalog.indexOf(x));
+ const observations=Array.from({length:7},(_,i)=>{
+  const rows=record.observations?.[i]?.rows;
+  if(!rows)return {status:'missing'};
+  return observationAudit(m.data,i,rows,r=>indices.map(j=>decode(r.accounts[j],j,r.now,feeds)),Number(start));
+ });
  const request=record.receipts.find(x=>x.stage==='request draw');
  const tx=await base.getParsedTransaction(request.signature,{commitment:'finalized',maxSupportedTransactionVersion:0});
  assert(tx?.meta&&tx.meta.err===null,'missing opening');
@@ -39,7 +51,7 @@ async function verify(base,record){
  assert.deepEqual(signers,[player]);
  const ix=msg.instructions.find(i=>i.programId.equals(programId)&&i.accounts?.[0].equals(address));
  assert(ix&&ix.accounts[1].equals(key)&&ix.accounts[2].equals(pk(player))&&require('bs58').decode(ix.data)[0]===7,'unrelated opening');
- return {match,opening:request.signature,slot:context.slot,winner:outcome.winner,balances:outcome.sides.map(s=>s.final)};
+ return {observations,match,opening:request.signature,slot:context.slot,winner:outcome.winner,balances:outcome.sides.map(s=>s.final)};
 }
 async function main(){
  const base=new Connection(process.env.AGON_DEVNET_RPC||'https://api.devnet.solana.com','finalized');
@@ -49,6 +61,7 @@ async function main(){
  const results=[];
  for(const r of records)results.push(await verify(base,r));
  console.log(JSON.stringify(results,null,2));
+ assert(results.every(r=>r.observations.every(o=>o.status==='consistent')),'missing or disputed observations');
 }
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});
 module.exports={verify,distinct};

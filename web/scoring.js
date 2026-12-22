@@ -5,8 +5,12 @@
       return integerScore(rules,p);
     }
     function integerScore(rules,p){
-        const {steps,final} = portfolio(rules,p.map(row=>row.map(BigInt)));
+        const gains=[Array(5).fill(0n)];
+        const {steps,final} = portfolio(rules,p.map(row=>row.map(BigInt)),delta=>{
+          gains.push(gains.at(-1).map((v,j)=>v+delta[j]));
+        });
         return {
+          gains:gains.map(row=>row.map(v=>Number(v)/1e9)),
           points:[0,...[...steps.map(s=>s.value),final].map(v=>Number(BigInt(v)-1000000000000n)/1e8)],
           log:steps.map(s=>(s.rule===null?"No trigger":conds[Math.floor(s.rule/5)])+" → "+actions[s.action])
         };

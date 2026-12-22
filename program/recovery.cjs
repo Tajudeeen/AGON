@@ -53,3 +53,38 @@ function scheduleAnchor(slot,now,start,interval){
  return BigInt(slot)+BigInt(Math.max(0,delay-3))*interval;
 }
 module.exports={withJournal,once,matchesCheckpoint,scheduleAnchor};
+
+// Audit the earliest retained observation without selecting a quote by winner.
+// The on-chain state must still be returned even if observations disagree.
+function observationAudit(bytes,i,rows,decode,start){
+ assert(rows.length>0&&rows.length<=40,'missing observations');
+ const due=start+i*15;
+ const seen=rows.map(row=>{
+  assert(Number.isSafeInteger(row.slot)&&row.slot>0&&Number.isSafeInteger(row.now)&&
+    row.now>=due&&row.now<=due+5,'invalid observation time');
+  const quotes=decode(row);
+  assert(quotes.length===5&&quotes.every(q=>q.ts===due&&BigInt(q.p)>0n),'wrong observation');
+  return {slot:row.slot,prices:quotes.map(q=>String(q.p)).join(','),matches:matchesCheckpoint(bytes,i,quotes,start)};
+ }).sort((a,b)=>a.slot-b.slot);
+ const variants=new Set(seen.map(s=>s.prices)).size;
+ assert(seen.some(s=>s.matches),'missing independent evidence for stored checkpoint');
+ return {firstSlot:seen[0].slot,reads:seen.length,variants,firstMatches:seen[0].matches,
+   status:variants===1?'consistent':'disputed'};
+}
+
+// Resume only the existing journal. Unknown signatures and validation errors
+// are never retried here. A fresh opening requires a new explicit invocation.
+async function supervise(work,read,wait){
+ for(let retry=0;;retry++){
+  try{return await work()}
+  catch(e){
+   const temporary=['ECONNRESET','ETIMEDOUT','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT'].includes(e.cause?.code??e.code);
+   if(!temporary||retry>=3)throw e;
+   const previous=read();
+   if(!previous?.match||!previous.receipts?.length)throw e;
+   await wait(250*2**retry);
+  }
+ }
+}
+module.exports.observationAudit=observationAudit;
+module.exports.supervise=supervise;

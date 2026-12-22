@@ -39,3 +39,26 @@ test('only a finalized failure permits one additional attempt',async()=>{
  state.confirmationStatus='finalized';await act();r.receipts.push({...receipt,signature:'second'});
  await assert.rejects(act());assert.equal(sends,1);
 });
+const {observationAudit,supervise}=require('../program/recovery.cjs');
+test('the earliest retained slot is audited even if a later price agrees with settlement',()=>{
+ const b=Buffer.alloc(656);b.set([2,7]);
+ const row=(slot,p)=>({slot,now:101,quotes:Array.from({length:5},()=>({ts:100,p}))});
+ for(let j=0;j<5;j++)b.writeBigUInt64LE(10n,224+j*8);
+ const audit=rows=>observationAudit(b,0,rows,r=>r.quotes,100);
+ assert.deepEqual(audit([row(3,10),row(1,9)]),{firstSlot:1,reads:2,variants:2,firstMatches:false,status:'disputed'});
+ assert.equal(audit([row(3,10),row(2,10)]).status,'consistent');
+ assert.throws(()=>audit([row(1,9)]),/missing independent/);
+ assert.throws(()=>audit([{...row(1,10),now:106}]),/invalid observation/);
+});
+test('bounded transport recovery requires saved receipts and stops on uncertainty',async()=>{
+ const state=()=>({match:'A',receipts:[{signature:'s'}]});
+ const pauses=[],wait=n=>pauses.push(n);
+ const lost=()=>{throw Object.assign(Error('offline'),{code:'ECONNRESET'})};
+ await assert.rejects(supervise(lost,()=>null,wait),/offline/);
+ await assert.rejects(supervise(()=>{throw Error('unresolved')},state,wait),/unresolved/);
+ assert.equal(pauses.length,0);
+ let n=0;
+ assert.equal(await supervise(()=>++n===2?'returned':lost(),state,wait),'returned');
+ await assert.rejects(supervise(lost,state,wait),/offline/);
+ assert.deepEqual(pauses,[250,250,500,1000]);
+});

@@ -163,6 +163,71 @@
         catch(e){status.textContent=e.message+(pending?' Use Check publication to resume.':'')}
         finally{active=false}
       }
+      async function matchHistory(ctx,strategy){
+        const key=new ctx.w.PublicKey(strategy);
+        const original=await ctx.rpc.getAccountInfo(key,'finalized');
+        const rows=await ctx.rpc.getProgramAccounts(ctx.program,{commitment:'finalized',filters:[{dataSize:656},{memcmp:{offset:8,bytes:strategy}}]});
+        const counts=[0,0,0],players=new Set(),history=[];
+        let voids=0,pending=0,invalid=0;
+        for(const {account,pubkey} of rows){
+          if(account.data[0]===3){voids++;continue}
+          if([1,4].includes(account.data[0])){pending++;continue}
+          try{
+            const item=await replayAccount(ctx,account,original);
+            if(!item?.strategy.equals(key)||!Number.isFinite(new Date(item.start*1000).valueOf()))throw Error();
+            counts[item.result]++;players.add(item.player);history.push({...item,pubkey,attack:[...account.data.subarray(216,219)]});
+          }catch{invalid++}
+        }
+        return {counts,players,history,voids,pending,invalid};
+      }
+      const followed=()=>clubList("following").filter(k=>typeof k==="string"&&/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k)).slice(0,5);
+      el("refreshWatch").onclick=async()=>{
+        const out=el("watchResults"),keys=followed();
+        if(!keys.length){out.textContent="Follow a strategy in Find a rival first.";return}
+        el("refreshWatch").disabled=true;
+        out.textContent="Checking finalized matches…";
+        try{
+          const ctx=await connect();
+          out.textContent="Recomputed from devnet accounts. Price timing remains unverified.";
+          for(const key of keys){
+            const heading=node("p","");
+            heading.append(explorer("address",key,key.slice(0,8)+" ↗"));out.append(heading);
+            try{
+              const {history,voids,pending,invalid}=await matchHistory(ctx,key);
+              heading.append(" · "+history.length+" complete · "+pending+" pending · "+voids+" void · "+invalid+" excluded");
+              for(const h of history.sort((a,b)=>b.start-a.start).slice(0,10)){
+                const row=node("p",""),id=String(h.pubkey);
+                row.append(explorer("address",id,new Date(h.start*1000).toISOString().slice(0,16).replace("T"," ")+" UTC ↗"),
+                  " · "+["Draw","Defender won","Challenger won"][h.result]+" · "+h.player.slice(0,8)+"… ",
+                  clubButton("Practice vs challenger",()=>{
+                    if(busy)return;
+                    rivals[3]=["Echo",h.attack];enemy=3;idx=recordedId;
+                    el("inbox").close();setup();window.scrollTo(0,0);
+                  }));
+                out.append(row);
+              }
+            }catch{heading.append(" · Match history unavailable. Refresh to retry.")}
+          }
+        }catch{out.textContent="Devnet unavailable. Your follows are saved. Try refreshing later."}
+        finally{el("refreshWatch").disabled=false}
+      };
+      // Opening a link never connects a wallet or requests a signature.
+      if(location.hash.startsWith("#course=")){
+        const confirm=node("button","Check holder course");
+        el("daily").prepend(confirm);
+        confirm.onclick=()=>run(async ctx=>{
+          const [key,title,day,crest,revision,...extra]=new URLSearchParams(location.hash.slice(1)).get("course").split(".");
+          confirm.textContent="Course unavailable · Retry";
+          if(extra.length||day!==String(today()))throw Error("Course expired.");
+          const fresh=await titleState(ctx,new ctx.w.PublicKey(key),new ctx.w.PublicKey(title));
+          if(busy||day!==String(today())||crest!==String(fresh.crest)||revision!==base58(fresh.revision))throw Error("Course changed or expired.");
+          rivals[3]=[crests[fresh.crest],[...fresh.s.data.subarray(1,4)],{
+            strategy:key,title,creator:base58(fresh.s.data.subarray(8,40)),crest:crests[fresh.crest]}];
+          enemy=3;idx=dailyIndex(fresh.crest);setup();window.scrollTo(0,0);
+          el("status").append(" Holder course checked · Local practice.");
+          confirm.textContent="Check holder course";status.textContent="Course checked.";
+        });
+      }
       let directUntil=0;
       async function directory(){
         // A public snapshot is for browsing only. Never use it to authorize a write.
@@ -232,20 +297,7 @@
             profile.onclick=()=>run(async ctx=>{
               report.textContent='Reading finalized matches…';
               try{
-                const key=new ctx.w.PublicKey(strategy);
-                const original=await ctx.rpc.getAccountInfo(key,'finalized');
-                const rows=await ctx.rpc.getProgramAccounts(ctx.program,{commitment:'finalized',filters:[{dataSize:656},{memcmp:{offset:8,bytes:strategy}}]});
-                const counts=[0,0,0],players=new Set(),history=[];
-                let voids=0,pending=0,invalid=0;
-                for(const {account,pubkey} of rows){
-                  if(account.data[0]===3){voids++;continue}
-                  if([1,4].includes(account.data[0])){pending++;continue}
-                  try{
-                    const item=await replayAccount(ctx,account,original);
-                    if(!item?.strategy.equals(key)||!Number.isFinite(new Date(item.start*1000).valueOf()))throw Error();
-                    counts[item.result]++;players.add(item.player);history.push({...item,pubkey});
-                  }catch{invalid++}
-                }
+                const {counts,players,history,voids,pending,invalid}=await matchHistory(ctx,strategy);
                 report.replaceChildren(node('p',counts[1]+' wins · '+counts[0]+' draws · '+counts[2]+' losses · '+players.size+' challenger wallets'),
                   node('p',voids+' void · '+pending+' pending · '+invalid+' excluded. Finalized account calculations only. Timing fairness is unverified.'));
                 for(const h of history.sort((a,b)=>b.start-a.start)){
@@ -255,7 +307,26 @@
                 status.textContent='Record checked. Local practice is excluded.';
               }catch(e){report.textContent='Record unavailable. Retry when devnet responds.';throw e}
             });
-            card.append(profile,report);
+            const follow=node("button",followed().includes(strategy)?"Unfollow":"Follow");
+            follow.onclick=()=>{
+              const keys=followed(),remove=keys.includes(strategy);
+              if(!remove&&keys.length>=5){report.textContent="Follow up to five. Unfollow a rival first.";return}
+              save("following",remove?keys.filter(k=>k!==strategy):[...keys,strategy]);
+              const watching=followed().includes(strategy);
+              follow.textContent=watching?"Unfollow":"Follow";
+              report.textContent=watching===remove?"Storage unavailable.":watching?"Following. Open Inbox to check for matches.":"Removed from inbox.";
+              el("watchResults").replaceChildren();
+            };
+            const link=node("input","");link.readOnly=true;link.hidden=true;link.setAttribute("aria-label","Course link");
+            link.id="host-"+strategy;link.style.maxWidth="100%";
+            const share=node("button","Share holder course");
+            share.onclick=()=>run(async ctx=>{
+              const fresh=await titleState(ctx,new ctx.w.PublicKey(strategy),new ctx.w.PublicKey(title));
+              const value=[strategy,title,today(),fresh.crest,base58(fresh.revision)].join(".");
+              await copyClubLink("course",value,link.id,share);
+              status.textContent="Course link expires at midnight UTC or when the title changes.";
+            });
+            card.append(profile,follow,report,share,link);
             card.append(daily,titleTools(strategy,title),hostTools(strategy,title,t[1]));
             cards.append(card);
           }
@@ -504,7 +575,10 @@
         remember(null);
         transport.clear();
         directUntil=Date.now()+20000;
-        status.textContent='Strategy and title verified. Browse to see your rules.';
+        const subscriptions=followed();
+        if(subscriptions.length<5&&!subscriptions.includes(String(address)))save("following",[String(address),...subscriptions]);
+        status.textContent="Strategy and title verified. "+(followed().includes(String(address))?
+          "Refresh your inbox for returned matches.":"Browse to see your rules.");
       }
       el('issueTitle').onclick=()=>run(async({w,rpc,program})=>{
         if(pending)return recover({w,rpc,program});

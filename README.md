@@ -14,17 +14,29 @@
 
 Open [index.html](index.html) locally or serve the project with `python -m http.server 8080`. No wallet or install is needed for practice. A 90-second market window plays in nine seconds. The match log stays in the browser.
 
+## Playing while a rival is away
+
+1. Open **Strategy studio** under daily practice. Name a version and save it. **Challenge** shares the three public rules and the current recorded window. **Save card** downloads a PNG with the rule code.
+2. Play the challenge on another device. The point changes by coin include all completed intervals. Turn on sound before a match for lead changes and the closing result.
+3. Use **Share replay → Copy return link**. Send it back manually. Opening the link recalculates the result. Replies matching current or saved rules appear in **Inbox**. A shared name and practice receipt do not authenticate a player.
+4. Choose **Find a rival → Follow** for public strategies. **Inbox → Refresh matches** checks up to five followed strategies, shows the latest ten completed matches per strategy and excludes mismatched results. New publications are followed automatically if space is available. No push notifications or background tracking.
+5. Choose **Share holder course** on a gallery entry. Open **Check holder course** on the receiving device to verify the current title revision and crest. A transfer, crest change or new UTC day expires the link. Anyone may share the current course. Only its holder can change it.
+
+The daily crown is the best winning score on this device for the UTC day. Versions and replies each keep the latest 30 entries in local browser storage. Clearing site data removes them. Practice is public and unranked. Run `python tests/club.py` and `python tests/gallery.py` for isolated browser checks with simulated wallet and devnet responses.
+
 ## December 22 update
 
 Published rivals keep their crest, strategy address, creator and title through practice, match history and shared replays. Select **Find a rival**, then **Check match record** for a per-strategy view of finalized devnet accounts. The browser recalculates both balances and decisions before counting a result. Voids, pending accounts and rejected calculations are separate. A listing depends on the RPC provider's account enumeration. Distinct wallets do not establish distinct people. Title transfers do not rewrite the strategy's record.
 
 New practice uses the integer portfolio engine and R2 codes. Historical Binance quotes are converted to eight decimal places before scoring. R1 imports retain the old simulation and draw threshold. A shared code can be constructed by anyone. Address links are references, not proof of authorship or settlement. Older clients do not support R2. For an opt-in test session, open **Match log → Optional playtest feedback**. Exports are local JSON. The session resets on reload. Observers still need to record whether a rematch was voluntary or prompted. No player results are inferred from browser automation.
 
-Edit the arena, replay, scoring, market and wallet sources in `web/`. Run `node web/build.cjs` to update the single-file site and `node web/build.cjs --check` to check parity. The raw window, integer portfolio and verifier continue to come from `node devnet/embed.cjs`. Run `node --test tests/recovery.test.cjs` and `python tests/identity.py` for focused checks.
+Edit the club, arena, replay, scoring, market and wallet sources in `web/`. Run `node web/build.cjs` to update the single-file site and `node web/build.cjs --check` to check parity. The raw window, integer portfolio and verifier continue to come from `node devnet/embed.cjs`. Run `node --test tests/recovery.test.cjs` and `python tests/identity.py` for focused checks.
 
 ### Experimental operator recovery
 
 Use `require('./program/live.cjs').runJournal(file, params)` with the connections and signer adapters described in [the release guide](docs/RELEASE.md). The journal supplies save and previous. Use a separate private local path outside the repository per match. Keep the same path and original participants, validator, rules, interval and budget on restart. A new path starts a different match. The local file lock excludes concurrent writers. After a hard crash verify that no operator is running before clearing a stale .lock. Protect the journal from modification. It stores public match inputs and receipts, never signer keys or signed transaction bytes.
+
+The optional `runSupervised(file, params)` entry point holds the journal lock across up to three bounded retries for selected transport errors after a receipt has been saved. An unresolved signature still requires inspection. Each completed checkpoint retains raw candidates and an earliest-slot audit. The cross-day command rechecks those readings and exits unsuccessfully if any checkpoint lacks observations or contains different eligible prices. Older journals can still replay but cannot pass the new evidence check. An operator can miss observations. Even consistent reads do not establish canonical timing.
 
 Use measured slots per second for intervalSlots. The operator projects the first tick from the rollup clock, retains up to 40 candidate reads per checkpoint and accepts only reads matching the five stored prices and required second. This prevents an observer from substituting a different result during replay. V10 still does not guarantee that the scheduler selected a unique eligible update within the second. Ranked competition stays disabled. Measure actual cadence, cranker availability, fees and public void return before relying on this path.
 
