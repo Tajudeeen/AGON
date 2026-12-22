@@ -1,6 +1,6 @@
 // Devnet only. Signers belong to the caller. No key or automatic wallet funding.
 const assert=require('node:assert/strict');
-const {PublicKey,Transaction,SYSVAR_CLOCK_PUBKEY}=require('@solana/web3.js');
+const {PublicKey,TransactionInstruction,Transaction,SYSVAR_CLOCK_PUBKEY}=require('@solana/web3.js');
 const {createHash,randomBytes}=require('node:crypto');
 const {inspect}=require('./titles.cjs');
 const {deriveMatch}=require('./pda.cjs');
@@ -74,20 +74,84 @@ async function signAndSend(connection,signer,instructions,stage,save){
  assert.equal(value.err,null,stage+' failed');
  return signature;
 }
-async function duel({base,er,player,operator,strategy,title,rules,validator,intervalSlots,feeLimit,budget,save}){
+const {withJournal,once,matchesCheckpoint,scheduleAnchor}=require('./recovery.cjs');
+async function runJournal(file,params){
+ return withJournal(file,state=>duel({...params,...state}));
+}
+async function duel({base,er,player,operator,strategy,title,rules,validator,intervalSlots,feeLimit,budget,save,previous}){
  assert(typeof save==='function','durable receipt sink required');
  assert(!player.publicKey.equals(operator.publicKey),'separate ER operator required');
  assert(BigInt(intervalSlots)>0n&&BigInt(feeLimit)>0n&&BigInt(feeLimit)*106n<=BigInt(budget),'check schedule budget');
- const {o,nonce,ix,record}=await prepare(base,er,{player:player.publicKey,strategy,title,rules,validator,
-   sponsor:operator.publicKey,authority:operator.publicKey,cranker:operator.publicKey});
+ const identity={player:String(player.publicKey),operator:String(operator.publicKey),strategy:String(strategy),
+  title:String(title),validator:String(validator),rules:[...rules],intervalSlots:String(intervalSlots),feeLimit:String(feeLimit),budget:String(budget)};
+ let o,nonce,ix,record;
+ if(previous){
+  assert.deepEqual(previous.identity,identity,'resume with original participants and schedule');
+  record=previous;
+  nonce=Buffer.from(record.nonce,'hex');
+  assert.equal(nonce.length,32);
+  const {match}=deriveMatch(programId,player.publicKey,nonce);
+  assert.equal(String(match),record.match);
+  assert.equal(await base.getGenesisHash(),genesis);
+  const [p,d,s,t]=await base.getMultipleAccountsInfo([programId,data,strategy,title],'finalized');
+  verifyProgram(p,d);
+  const {rules:defense}=inspect(programId,strategy,title,s,t);
+  assert.equal(hash(s.data),record.strategyHash);
+  assert(Number.isSafeInteger(record.rent)&&record.rent>0&&record.rent<=10000000,'unexpected journal rent');
+  assert.equal(record.strategy,identity.strategy);
+  assert.equal(record.player,identity.player);
+  assert.deepEqual(record.rules,identity.rules);
+  assert.deepEqual(defense,record.defense);
+  const [ep,ed]=await er.getMultipleAccountsInfo([programId,data],'confirmed');
+  verifyRegion(ep,ed);
+  o={programId,player:player.publicKey,strategy,title,match,validator,rules,defense,sponsor:operator.publicKey,
+    authority:operator.publicKey,cranker:operator.publicKey,rent:record.rent};
+  if(record.final)return record;
+  ix=open(o,nonce);
+ }else{
+  ({o,nonce,ix,record}=await prepare(base,er,{player:player.publicKey,strategy,title,rules,validator,
+   sponsor:operator.publicKey,authority:operator.publicKey,cranker:operator.publicKey}));
+  Object.assign(record,{identity,rent:o.rent,operator:identity.operator,validator:identity.validator});
+ }
  const persist=async receipt=>{if(receipt)record.receipts.push(receipt);await save(structuredClone(record))};
+ const send=(conn,signer,instructions,stage)=>once(conn,record,stage,()=>signAndSend(conn,signer,instructions,stage,persist));
  await persist();
- await signAndSend(base,player,[ix],'request draw',persist);
- const until=Date.now()+120000;
+ await send(base,player,[ix],'request draw');
+ if(record.terminal){
+  const restored=await base.getAccountInfo(o.match,'finalized');
+  const {delegationRecordPdaFromDelegatedAccount}=require('@magicblock-labs/ephemeral-rollups-sdk');
+  if(restored?.owner.equals(programId)&&hash(restored.data)===record.terminal&&
+    !await base.getAccountInfo(delegationRecordPdaFromDelegatedAccount(o.match),'finalized')){
+   record.final={returned:true,state:restored.data[0],match:record.match};await persist();return record;
+  }
+  const returning=record.receipts.filter(r=>r.stage==='return').at(-1);
+  if(returning){
+   const {value:[status]}=await er.getSignatureStatuses([returning.signature],{searchTransactionHistory:true});
+   assert(status?.confirmationStatus==='finalized'&&status.err,'return pending, inspect original receipt');
+  }
+ }
+ const until=Date.now()+135000;
  let entropy;
+ if(record.entropy){
+  entropy=Buffer.from(record.entropy,'hex');o.start=BigInt(record.start);
+ }else
  while(Date.now()<until){
   const account=await base.getAccountInfo(o.match,'confirmed');
-  if(!account||account.data[0]===4){await wait(800);continue}
+  if(!account){await wait(800);continue}
+  assert(account.owner.equals(programId)&&account.data.length===656);
+  if(account.data[0]===3){
+   const final=await base.getAccountInfo(o.match,'finalized');
+   assert(final?.owner.equals(programId)&&final.data.equals(account.data),'void pending');
+   record.final={winner:'void',match:record.match};await persist();return record;
+  }
+  if(account.data[0]===4){
+   const clock=await base.getAccountInfo(SYSVAR_CLOCK_PUBKEY,'confirmed');
+   if(clock.data.readBigInt64LE(32)>=account.data.readBigUInt64LE(72)+120n){
+    await send(base,player,[new TransactionInstruction({programId,data:Buffer.from([6,0]),keys:[
+     {pubkey:o.match,isSigner:false,isWritable:true},{pubkey:SYSVAR_CLOCK_PUBKEY,isSigner:false,isWritable:false}]})],'expire draw');
+   }
+   await wait(800);continue;
+  }
   const b=account.data;
   assert(account.owner.equals(programId)&&b.length===656&&b[0]===1&&b[1]===0&&
     b.subarray(8,40).equals(strategy.toBuffer())&&b.subarray(40,72).equals(o.player.toBuffer())&&
@@ -98,32 +162,70 @@ async function duel({base,er,player,operator,strategy,title,rules,validator,inte
   await persist();break;
  }
  assert(entropy,'callback pending, check match before retry');
- await signAndSend(base,player,[delegateDerived(programId,o.player,nonce,validator)],'delegate',persist);
- const now=await er.getSlot('confirmed');
- Object.assign(o,{currentSlot:BigInt(now),intervalSlots:BigInt(intervalSlots),iterations:106n,feeLimit:BigInt(feeLimit),budget:BigInt(budget)});
- const plan=await enter(base,er,o,nonce,entropy);
- record.validator=String(validator);record.crank=String(plan.crank);record.operator=String(operator.publicKey);
- record.tape={start:record.start,snapshots:[]};
- await signAndSend(er,operator,[plan.create],'schedule',persist);
- // The scheduler supplies execution. Never synthesize a missing oracle sample.
+ await send(base,player,[delegateDerived(programId,o.player,nonce,validator)],'delegate');
+ const {plan:buildPlan}=require('./draw_client.cjs');
+ const {checkDelegation}=require('./keeper.cjs');
+ const {createCommitAndUndelegateInstruction,delegationRecordPdaFromDelegatedAccount}=require('@magicblock-labs/ephemeral-rollups-sdk');
+ await checkDelegation(base,o.match,validator,656);
+ if(!record.receipts.some(r=>r.stage==="schedule")){
+  const {context,value}=await er.getAccountInfoAndContext(SYSVAR_CLOCK_PUBKEY,'confirmed');
+  record.anchor=String(scheduleAnchor(context.slot,Number(value.data.readBigInt64LE(32)),record.start,BigInt(intervalSlots)));
+ }
+ Object.assign(o,{currentSlot:BigInt(record.anchor),intervalSlots:BigInt(intervalSlots),iterations:106n,feeLimit:BigInt(feeLimit),budget:BigInt(budget)});
+ const plan=record.receipts.some(r=>r.stage==='schedule')?buildPlan(o,entropy):await enter(base,er,o,nonce,entropy);
+ record.crank=String(plan.crank);
+ record.tape??={start:record.start,snapshots:[]};
+ await persist();
+ await send(er,operator,[plan.create],'schedule');
  const selected=select(entropy).map(f=>catalog.indexOf(f));
- for(let i=0;i<7;i++){
+ const read=async()=>{
+  const m=await er.getAccountInfo(o.match,'confirmed');
+  assert(m?.owner.equals(programId)&&!m.executable&&m.data.length===656&&
+   m.data.subarray(8,40).equals(strategy.toBuffer())&&m.data.subarray(40,72).equals(o.player.toBuffer())&&
+   m.data.readBigUInt64LE(72)===o.start&&m.data.subarray(584,616).equals(plan.crank.toBuffer())&&
+   m.data.subarray(616,648).equals(entropy),'mismatched rollup match');
+  return m.data;
+ };
+ const tape=record.tape.snapshots;
+ const initialState=await read();
+ for(let i=tape.length;initialState[0]!==3&&i<7;i++){
   const due=record.start+15*i;
   assert(due<=Date.now()/1000+130,'unexpected clock');
   await wait(Math.max(0,due*1000-Date.now()-250));
-  for(let attempts=0;;attempts++){
-   const row=snapshot(await er.getMultipleAccountsInfoAndContext([SYSVAR_CLOCK_PUBKEY,...feeds],'confirmed'));
-   if(row.now>=due&&selected.every(j=>decode(row.accounts[j],j,row.now,feeds).ts===due)){
-    record.tape.snapshots.push(row);await persist();break;
+  const candidates=record.candidates??=[];
+  for(let attempts=0;attempts<40;attempts++){
+   const {context,value:[clock,match,...accounts]}=await er.getMultipleAccountsInfoAndContext([SYSVAR_CLOCK_PUBKEY,o.match,...feeds],'confirmed');
+   assert(match?.owner.equals(programId)&&match.data.length===656);
+   if(match.data[0]===3)break;
+   const row=snapshot({context,value:[clock,...accounts]});
+   const quotes=r=>selected.map(j=>decode(r.accounts[j],j,r.now,feeds));
+   if(row.now>=due&&row.now<=due+5&&candidates.length<40&&quotes(row).every(q=>q.ts===due)){
+    candidates.push(row);await persist();
    }
-   assert(row.now<=due+1&&attempts<8,'missing exact oracle second, retain match for inspection');
-   await wait(140);
+   if(match.data[1]>i){
+    const chosen=candidates.find(r=>matchesCheckpoint(match.data,i,quotes(r),record.start));
+    assert(chosen,'missing independent evidence for stored checkpoint');
+    tape.push(chosen);delete record.candidates;await persist();break;
+   }
+   await wait(160);
   }
+  if(tape.length===i)break;
  }
- await wait(2000);
- const finished=await exit(base,er,o,nonce,entropy,record.tape);
- await signAndSend(er,operator,[finished.cancel],'cancel schedule',persist);
- await signAndSend(er,operator,[finished.commit],'return',persist);
+ const bytes=await read();
+ let finished;
+ if(bytes[0]===3&&bytes[1]<=6&&bytes[2]===0){
+  finished={cancel:plan.cancel,commit:createCommitAndUndelegateInstruction(o.authority,[o.match]),async confirm(){
+   const {value:[m,d],context}=await base.getMultipleAccountsInfoAndContext([o.match,delegationRecordPdaFromDelegatedAccount(o.match)],'finalized');
+   assert(!d&&m?.owner.equals(programId)&&bytes.equals(m.data),'return pending');
+   return {slot:context.slot,winner:'void',missed:bytes[1]};
+  }};
+ }else{
+  assert(bytes[0]===2&&tape.length===7,'match incomplete, resume the original journal');
+  finished=await exit(base,er,o,nonce,entropy,record.tape);
+ }
+ record.terminal=hash(bytes);await persist();
+ await send(er,operator,[finished.cancel],'cancel schedule');
+ await send(er,operator,[finished.commit],'return');
  for(let i=0;i<20;i++){
   await wait(1800);
   try{record.final=await finished.confirm();break}
@@ -132,4 +234,4 @@ async function duel({base,er,player,operator,strategy,title,rules,validator,inte
  assert(record.final,'return pending, inspect receipt');
  await persist();return record;
 }
-module.exports={verifyRegion,prepare,duel,verifyProgram,signAndSend,snapshot};
+module.exports={runJournal,verifyRegion,prepare,duel,verifyProgram,signAndSend,snapshot};

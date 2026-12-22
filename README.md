@@ -14,9 +14,25 @@
 
 Open [index.html](index.html) locally or serve the project with `python -m http.server 8080`. No wallet or install is needed for practice. A 90-second market window plays in nine seconds. The match log stays in the browser.
 
+## December 22 update
+
+Published rivals keep their crest, strategy address, creator and title through practice, match history and shared replays. Select **Find a rival**, then **Check match record** for a per-strategy view of finalized devnet accounts. The browser recalculates both balances and decisions before counting a result. Voids, pending accounts and rejected calculations are separate. A listing depends on the RPC provider's account enumeration. Distinct wallets do not establish distinct people. Title transfers do not rewrite the strategy's record.
+
+New practice uses the integer portfolio engine and R2 codes. Historical Binance quotes are converted to eight decimal places before scoring. R1 imports retain the old simulation and draw threshold. A shared code can be constructed by anyone. Address links are references, not proof of authorship or settlement. Older clients do not support R2. For an opt-in test session, open **Match log → Optional playtest feedback**. Exports are local JSON. The session resets on reload. Observers still need to record whether a rematch was voluntary or prompted. No player results are inferred from browser automation.
+
+Edit the arena, replay, scoring, market and wallet sources in `web/`. Run `node web/build.cjs` to update the single-file site and `node web/build.cjs --check` to check parity. The raw window, integer portfolio and verifier continue to come from `node devnet/embed.cjs`. Run `node --test tests/recovery.test.cjs` and `python tests/identity.py` for focused checks.
+
+### Experimental operator recovery
+
+Use `require('./program/live.cjs').runJournal(file, params)` with the connections and signer adapters described in [the release guide](docs/RELEASE.md). The journal supplies save and previous. Use a separate private local path outside the repository per match. Keep the same path and original participants, validator, rules, interval and budget on restart. A new path starts a different match. The local file lock excludes concurrent writers. After a hard crash verify that no operator is running before clearing a stale .lock. Protect the journal from modification. It stores public match inputs and receipts, never signer keys or signed transaction bytes.
+
+Use measured slots per second for intervalSlots. The operator projects the first tick from the rollup clock, retains up to 40 candidate reads per checkpoint and accepts only reads matching the five stored prices and required second. This prevents an observer from substituting a different result during replay. V10 still does not guarantee that the scheduler selected a unique eligible update within the second. Ranked competition stays disabled. Measure actual cadence, cranker availability, fees and public void return before relying on this path.
+
+A confirmed receipt skips repeat signing. A finalized failure can be retried once. An uncertain broadcast stops for inspection. A missing independent recording cannot be reconstructed from the result as though independently observed. A failed scheduler or missing terminal state may still require operator intervention. The journal can resume after an interruption, submit expiry for a pending draw, return an observed scheduled void, and check the original returned account. End-to-end public operation and cross-day reuse remain unverified.
+
 ## Solana program
 
-[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. V9 is deployed on devnet at slot 534089214. Live delegation, VRF and scheduled execution remain open.
+[Build and run the local SBF program](program/README.md). The compiled program accepts challenges against immutable strategies, validates checkpoints and stores simulated outcomes. It runs in LiteSVM. V10 superseded V9 on devnet at slot 534175724. Live delegation, VRF and scheduled execution remain open.
 
 ## What works
 
@@ -43,7 +59,7 @@ Strategy codes are public, copyable practice configurations. They do not authent
 
 ### Send back a duel
 
-After the round, choose **Share replay → Copy**. Past rounds are available in **Match log → Replay**. Send the R1 code to the creator, who can paste it into **Challenge → Inspect replay** on another device. Tap a checkpoint to compare both returns and the rule that fired. **Face the challenger** puts their strategy opposite your current rules on the same historical window.
+After the round, choose **Share replay → Copy**. Past rounds are available in **Match log → Replay**. Send the R2 code to the creator, who can paste it into **Challenge → Inspect replay** on another device. Tap a checkpoint to compare both returns and the rule that fired. **Face the challenger** puts their strategy opposite your current rules on the same historical window.
 
 The code stores two rule orders, the window index and a checksum over the inputs and both score paths. The receiving browser reruns the practice engine. A mismatch stops the import. This catches copying errors and incompatible data. Anyone can generate a valid code, so imported replays never enter the local match record. This is a historical practice replay, separate from Solana settlement.
 
