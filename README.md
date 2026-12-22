@@ -14,6 +14,16 @@
 
 Open [index.html](index.html) locally or serve the project with `python -m http.server 8080`. No wallet or install is needed for practice. A 90-second market window plays in nine seconds. The match log stays in the browser.
 
+## Global rankings and private duels
+
+Open **Global rankings** to compare finalized public devnet strategies. The relay reads all program accounts at a common finalized slot, verifies strategy and title links, and computes the exact sum of 121 closing balances. Every recorded window starts at 1,000 points. The browser recomputes the returned scores and ranks, then shows the average. Equal totals share a rank. Publishing the same rules twice creates two entries, never two unique rule sets. Draft comparisons stay local. A verified score does not guarantee that a relay returned every entry.
+
+**Review public entry** takes you to the existing publication controls. Joining requires a devnet wallet and makes your rules public. The historical benchmark is open to optimization on known data. Live market results are excluded. The board stops if more than 1,000 strategies are returned. A cached result can be up to two minutes old.
+
+Open **Private duel** on the hosted site and share the invitation privately. The first person with the link who accepts takes the second seat. The server draws seven distinct recorded windows, scores both rule sets with the same integer engine and returns the winner and window numbers. It sees the submitted rules. The application retains the host’s combined balance in memory while waiting and drops it after scoring. Invitations and results expire after ten minutes or a server restart. Keep the host tab available to check the result. This mode has no wallet authentication, on-chain settlement or enclave protection. Never enter secrets. Anyone with the invitation can check the outcome.
+
+Run `node --test tests/league.test.cjs` and `python tests/league.py` for room, browser and ranking checks. The new routes use the existing single-instance relay. Deploy it alongside the static site. Room state is deliberately ephemeral.
+
 ## Playing while a rival is away
 
 1. Open **Strategy studio** under daily practice. Name a version and save it. **Challenge** shares the three public rules and the current recorded window. **Save card** downloads a PNG with the rule code.
@@ -38,7 +48,7 @@ Use `require('./program/live.cjs').runJournal(file, params)` with the connection
 
 The optional `runSupervised(file, params)` entry point holds the journal lock across up to three bounded retries for selected transport errors after a receipt has been saved. An unresolved signature still requires inspection. Each completed checkpoint retains raw candidates and an earliest-slot audit. The cross-day command rechecks those readings and exits unsuccessfully if any checkpoint lacks observations or contains different eligible prices. Older journals can still replay but cannot pass the new evidence check. An operator can miss observations. Even consistent reads do not establish canonical timing.
 
-Use measured slots per second for intervalSlots. The operator projects the first tick from the rollup clock, retains up to 40 candidate reads per checkpoint and accepts only reads matching the five stored prices and required second. This prevents an observer from substituting a different result during replay. V10 still does not guarantee that the scheduler selected a unique eligible update within the second. Ranked competition stays disabled. Measure actual cadence, cranker availability, fees and public void return before relying on this path.
+Use measured slots per second for intervalSlots. The operator projects the first tick from the rollup clock, retains up to 40 candidate reads per checkpoint and accepts only reads matching the five stored prices and required second. This prevents an observer from substituting a different result during replay. V10 still does not guarantee that the scheduler selected a unique eligible update within the second. Ranked live settlement stays disabled. Measure actual cadence, cranker availability, fees and public void return before relying on this path.
 
 A confirmed receipt skips repeat signing. A finalized failure can be retried once. An uncertain broadcast stops for inspection. A missing independent recording cannot be reconstructed from the result as though independently observed. A failed scheduler or missing terminal state may still require operator intervention. The journal can resume after an interruption, submit expiry for a pending draw, return an observed scheduled void, and check the original returned account. End-to-end public operation and cross-day reuse remain unverified.
 

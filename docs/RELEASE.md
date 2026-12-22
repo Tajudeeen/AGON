@@ -26,6 +26,12 @@ node deploy/pack.cjs H5EK5Kns1kQkjnCHj5R24xYYYdkPb2EVmM9vHbRFrMY1 dist --mobile 
 
 Expected SHA-256 is `1d8fbf24843873a66c30a84824a4ec4ac21a40b96d10a788be57fd49175d0a09` for 40,136 bytes. At the observed capacity the rehearsal took 48 transactions including a storage extension, buffer creation, 45 writes and separate final approval. The upgrade changes the executable at the existing address. Only the authority can approve. Verify finalized bytes, authority and closed upload buffer before starting. Never share wallet secrets.
 
+## Read-only checks before a public run
+
+Run `node devnet/ready.cjs STRATEGY TITLE as` or substitute `eu` for the region. Two optional trailing public addresses select the challenger and operator for balance checks. This verifies the base and regional programs, title, scheduler and feed layouts, then estimates the opening network fee and rent. It does not sign, reserve funds or verify cranker availability. The fee estimate excludes later operations and service charges. An unfunded test cannot prove that a transaction will succeed.
+
+Global historical rankings and private relay duels are separate from the following live settlement criteria. Neither satisfies them.
+
 ## Public proof still required
 
 The browser can publish and browse, transfer a title and replay the scores from a finalized match. It cannot run a live match yet. Select the gallery under Verification, publish from A, verify both accounts, record the address and disconnect. For a transfer, the holder prepares an offer, signs it and gives it to the recipient. In a separate wallet, paste it under the same title and review. Both signatures must arrive before expiry. Verify holder, unchanged creator and rules. The title controls a crest, not the underlying coins.

@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const index=path.join(__dirname,'../index.html');
 const before=fs.readFileSync(index,'utf8');
 let html=before;
-for(const name of ['club','arena','market','wallet','replay','scoring']){
+for(const name of ['club','league','arena','market','wallet','replay','scoring']){
  const start='// MODULE '+name+'\n',end='// END MODULE '+name+'\n';
  const parts=html.split(start);
  if(parts.length!==2||parts[1].split(end).length!==2)throw Error('Invalid markers for '+name);
