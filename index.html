@@ -2485,7 +2485,9 @@ var agonEd=(()=>{var Ut=Object.defineProperty;var ze=Object.getOwnPropertyDescri
             if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
           }
           rows.replaceChildren(fragment);
-          note.textContent=entries.length+" entries · "+unique.size+" unique rule sets · "+new Set(entries.map(r=>r.creator)).size+" creators · Devnet slot "+data.slot;
+          const count=(n,one,many=one+"s")=>n+" "+(n===1?one:many);
+          note.textContent=[count(entries.length,"entry","entries"),count(unique.size,"unique rule set"),
+            count(new Set(entries.map(r=>r.creator)).size,"creator"),"Devnet slot "+data.slot].join(" · ");
           if(entries.length)el("myRank").append(" · Projected #"+(better+1)+" (local preview)");
         }catch{note.textContent="Rankings unavailable or failed verification. Refresh to retry."}
         finally{refresh.disabled=false}

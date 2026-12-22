@@ -32,6 +32,7 @@ try:
         host.click('#leagueOpen')
         host.wait_for_selector('#tableRows button')
         assert '#1' in host.inner_text('#tableRows')
+        assert '1 entry · 1 unique rule set · 1 creator ·' in host.inner_text('#leagueNote')
         host.click('#tableRows button')
         assert host.evaluate("enemy===3&&String(rivals[enemy][1])==='1,13,21'")
         host.click('#roomOpen')
